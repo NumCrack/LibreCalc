@@ -17,10 +17,8 @@
   },
   "calculation": {
     "app_name": "Calcul",
-    "empty_hint": "Calcul exact, complexes, dérivées, intégrales. [Toolbox] / [Var]",
     "toolbox": "Boîte à outils",
     "variables": "Variables stockées",
-    "settings": "Réglages Calcul",
     "input_label": "Calcul : ",
     "exact_label": "Exact : ",
     "decimal_label": "Décimal : ",
@@ -30,7 +28,7 @@
     "close": "Fermer",
     "reuse": "Réutiliser",
     "toolbox_categories": [
-      "Analyse (d/dx, ∫, Σ, Π)",
+      "Analyse (d/dx, ∫, ∑, ∏)",
       "Nombres complexes",
       "Arithmétique & Dénombrement",
       "Fonctions & Logarithmes",
@@ -42,8 +40,8 @@
         "Dérivée d/dx(f, x)",
         "Nombre dérivé f'(a)",
         "Intégrale ∫(f, x, a, b)",
-        "Somme Σ(f, n, a, b)",
-        "Produit Π(f, n, a, b)",
+        "Somme ∑(f, n, a, b)",
+        "Produit ∏(f, n, a, b)",
         "Dérivée n-ième derivn(f, x, n)",
         "Tangente en a : tangent(f, x, a)"
       ],
@@ -97,13 +95,6 @@
         "Trace trace(M)",
         "Comatrice transposée adj(M)"
       ]
-    ],
-    "settings_options": [
-      "Angle : Radians (RAD)",
-      "Angle : Degrés (DEG)",
-      "Angle : Grades (GRAD)",
-      "Complexes : Cartésien (a+bi)",
-      "Complexes : Polaire (r·e^iθ)"
     ],
     "errors": [
       "Erreur de syntaxe",

@@ -17,10 +17,8 @@
   },
   "calculation": {
     "app_name": "Rekenen",
-    "empty_hint": "Exacte uitkomsten, complexe getallen, afgeleiden, integralen. [Toolbox] / [Var]",
     "toolbox": "Gereedschap",
     "variables": "Opgeslagen variabelen",
-    "settings": "Instellingen rekenen",
     "input_label": "Invoer: ",
     "exact_label": "Exact: ",
     "decimal_label": "Decimaal: ",
@@ -30,7 +28,7 @@
     "close": "Sluiten",
     "reuse": "Hergebruiken",
     "toolbox_categories": [
-      "Analyse (d/dx, ∫, Σ, Π)",
+      "Analyse (d/dx, ∫, ∑, ∏)",
       "Complexe getallen",
       "Rekenkunde & Combinatoriek",
       "Functies & Logaritmen",
@@ -42,8 +40,8 @@
         "Afgeleide d/dx(f, x)",
         "Afgeleide in een punt f'(a)",
         "Integraal ∫(f, x, a, b)",
-        "Som Σ(f, n, a, b)",
-        "Product Π(f, n, a, b)",
+        "Som ∑(f, n, a, b)",
+        "Product ∏(f, n, a, b)",
         "n-de afgeleide derivn(f, x, n)",
         "Raaklijn in a: tangent(f, x, a)"
       ],
@@ -97,13 +95,6 @@
         "Spoor trace(M)",
         "Geadjugeerde adj(M)"
       ]
-    ],
-    "settings_options": [
-      "Hoek: radialen (RAD)",
-      "Hoek: graden (DEG)",
-      "Hoek: gon (GRAD)",
-      "Complex: cartesisch (a+bi)",
-      "Complex: polair (r·e^iθ)"
     ],
     "errors": [
       "Syntaxfout",

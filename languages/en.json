@@ -17,10 +17,8 @@
   },
   "calculation": {
     "app_name": "Calculation",
-    "empty_hint": "Exact results, complex numbers, derivatives, integrals. [Toolbox] / [Var]",
     "toolbox": "Toolbox",
     "variables": "Stored variables",
-    "settings": "Calculation settings",
     "input_label": "Input: ",
     "exact_label": "Exact: ",
     "decimal_label": "Decimal: ",
@@ -30,7 +28,7 @@
     "close": "Close",
     "reuse": "Reuse",
     "toolbox_categories": [
-      "Calculus (d/dx, ∫, Σ, Π)",
+      "Calculus (d/dx, ∫, ∑, ∏)",
       "Complex numbers",
       "Arithmetic & Counting",
       "Functions & Logarithms",
@@ -42,8 +40,8 @@
         "Derivative d/dx(f, x)",
         "Derivative at a point f'(a)",
         "Integral ∫(f, x, a, b)",
-        "Sum Σ(f, n, a, b)",
-        "Product Π(f, n, a, b)",
+        "Sum ∑(f, n, a, b)",
+        "Product ∏(f, n, a, b)",
         "nth derivative derivn(f, x, n)",
         "Tangent at a: tangent(f, x, a)"
       ],
@@ -97,13 +95,6 @@
         "Trace trace(M)",
         "Adjugate adj(M)"
       ]
-    ],
-    "settings_options": [
-      "Angle: Radians (RAD)",
-      "Angle: Degrees (DEG)",
-      "Angle: Gradians (GRAD)",
-      "Complex: Cartesian (a+bi)",
-      "Complex: Polar (r·e^iθ)"
     ],
     "errors": [
       "Syntax error",

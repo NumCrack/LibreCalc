@@ -46,7 +46,6 @@ enum Modal {
     ToolboxItems(usize),
     Variables,
     Inspect(usize),
-    Settings,
 }
 
 struct CalculatorApp {
@@ -548,9 +547,6 @@ fn render(ui: &mut Ui, app: &mut CalculatorApp) {
     ui.column().grow(1).padding(6, 4).show(|ui| {
         ui.column().scroll().grow(1).gap(4).show(|ui| {
             ui.spacer();
-            if app.history.is_empty() {
-                ui.text(s.empty_hint);
-            }
             let rise = ui.animate(if app.added { 100 } else { 0 }, 300);
             let rise = if app.added { rise } else { 100 - rise };
             for (idx, item) in app.history.iter().enumerate() {
@@ -626,20 +622,6 @@ fn render(ui: &mut Ui, app: &mut CalculatorApp) {
                 app.modal = Modal::None;
                 if let Some(i) = picked {
                     app.insert(names[i]);
-                }
-            });
-        }
-        Modal::Settings => {
-            let opts = s.settings_options;
-            ui.menu(s.settings, &opts).on_change(|picked| {
-                app.modal = Modal::None;
-                match picked {
-                    Some(0) => app.settings.angle = AngleMode::Rad,
-                                                        Some(1) => app.settings.angle = AngleMode::Deg,
-                                                        Some(2) => app.settings.angle = AngleMode::Grad,
-                                                        Some(3) => app.settings.complex = ComplexFormat::Cartesian,
-                                                        Some(4) => app.settings.complex = ComplexFormat::Polar,
-                                                        _ => {}
                 }
             });
         }
