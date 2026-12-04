@@ -1,5 +1,5 @@
-use crate::strings;
 use alloc::{format, string::String, vec, vec::Vec};
+use librecalc_i18n::Lang;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Species {
@@ -41,13 +41,13 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
     } else if let Some(pos) = input.find('=') {
         (&input[..pos], &input[pos + 1..])
     } else {
-        return Err(strings::get().missing_arrow);
+        return Err(Lang::current().t("redox.missing_arrow"));
     };
 
     let mut lhs = parse_side(lhs_str)?;
     let mut rhs = parse_side(rhs_str)?;
     if lhs.is_empty() || rhs.is_empty() {
-        return Err(strings::get().empty_sides);
+        return Err(Lang::current().t("redox.empty_sides"));
     }
 
     // 1. Detection des especes spectatrices
@@ -57,13 +57,13 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
         if let Some(j) = rhs
             .iter()
             .position(|r| r.atoms == lhs[i].atoms && r.charge == lhs[i].charge)
-            {
-                spectators.push(lhs[i].formula.clone());
-                lhs.remove(i);
-                rhs.remove(j);
-            } else {
-                i += 1;
-            }
+        {
+            spectators.push(lhs[i].formula.clone());
+            lhs.remove(i);
+            rhs.remove(j);
+        } else {
+            i += 1;
+        }
     }
 
     // Retirer solvant / milieu (H+, H2O, HO-, H3O+) de la recherche de couples principaux
@@ -82,7 +82,7 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
         (h == 1 && o == 0 && s.charge == 1)       // H+
         || (h == 2 && o == 1 && s.charge == 0)  // H2O
         || (h == 1 && o == 1 && s.charge == -1) // HO-
-        || (h == 3 && o == 1 && s.charge == 1)  // H3O+
+        || (h == 3 && o == 1 && s.charge == 1) // H3O+
     };
 
     let active_lhs: Vec<Species> = lhs.into_iter().filter(|s| !is_medium(s)).collect();
@@ -98,14 +98,14 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
             .iter()
             .enumerate()
             .find(|(idx, r)| !used_rhs[*idx] && main_element(r) == key_el)
-            {
-                used_rhs[idx] = true;
-                pairs.push(balance_half_equation(left, right, &key_el)?);
-            }
+        {
+            used_rhs[idx] = true;
+            pairs.push(balance_half_equation(left, right, &key_el)?);
+        }
     }
 
     if pairs.is_empty() {
-        return Err(strings::get().no_pair);
+        return Err(Lang::current().t("redox.no_pair"));
     }
 
     Ok(AnalysisResult { pairs, spectators })
@@ -131,10 +131,10 @@ fn balance_half_equation(
 ) -> Result<HalfEquation, &'static str> {
     let count_el = |s: &Species, target: &str| -> u32 {
         s.atoms
-        .iter()
-        .filter(|(e, _)| e == target)
-        .map(|(_, c)| *c)
-        .sum()
+            .iter()
+            .filter(|(e, _)| e == target)
+            .map(|(_, c)| *c)
+            .sum()
     };
 
     let n_l = count_el(left, key_el).max(1);
@@ -163,9 +163,19 @@ fn balance_half_equation(
     let delta_q = q_l - q_r; // > 0 => ajouter e- a gauche (left est l'oxydant)
 
     let (e_l, e_r, ox, red) = if delta_q >= 0 {
-        (delta_q as u32, 0, left.formula.clone(), right.formula.clone())
+        (
+            delta_q as u32,
+            0,
+            left.formula.clone(),
+            right.formula.clone(),
+        )
     } else {
-        (0, (-delta_q) as u32, right.formula.clone(), left.formula.clone())
+        (
+            0,
+            (-delta_q) as u32,
+            right.formula.clone(),
+            left.formula.clone(),
+        )
     };
 
     let fmt_term = |coeff: u32, name: &str| -> String {
@@ -202,8 +212,8 @@ fn balance_half_equation(
 
     Ok(HalfEquation {
         ox,
-       red,
-       equation: format!("{} = {}", lhs_terms.join(" + "), rhs_terms.join(" + ")),
+        red,
+        equation: format!("{} = {}", lhs_terms.join(" + "), rhs_terms.join(" + ")),
     })
 }
 
@@ -216,7 +226,11 @@ fn parse_side(side: &str) -> Result<Vec<Species>, &'static str> {
     for i in 0..bytes.len() {
         if bytes[i] == b'+' {
             let prev = if i > 0 { bytes[i - 1] } else { b' ' };
-            let next = if i + 1 < bytes.len() { bytes[i + 1] } else { b' ' };
+            let next = if i + 1 < bytes.len() {
+                bytes[i + 1]
+            } else {
+                b' '
+            };
             let is_charge = prev.is_ascii_alphabetic() || (prev.is_ascii_digit() && next == b' ');
             if !is_charge {
                 let token = side[start..i].trim();
@@ -254,21 +268,21 @@ fn parse_species(raw: &str) -> Result<Species, &'static str> {
 
     let body = &s[idx..];
     if body.is_empty() {
-        return Err(strings::get().empty_species);
+        return Err(Lang::current().t("redox.empty_species"));
     }
 
     // Extraction de la charge en fin de formule (ex: ^2+, 2+, +, 2-, -)
     let (formula_part, charge) = extract_charge(body);
     let atoms = parse_atoms(formula_part)?;
     if atoms.is_empty() {
-        return Err(strings::get().invalid_formula);
+        return Err(Lang::current().t("redox.invalid_formula"));
     }
 
     Ok(Species {
         coeff,
-       formula: String::from(body),
-           atoms,
-       charge,
+        formula: String::from(body),
+        atoms,
+        charge,
     })
 }
 
@@ -328,7 +342,7 @@ fn parse_atoms(formula: &str) -> Result<Vec<(String, u32)>, &'static str> {
                 i += 1;
             }
             if depth != 0 {
-                return Err(strings::get().unclosed);
+                return Err(Lang::current().t("redox.unclosed"));
             }
             let inner = &formula[start..i - 1];
             let mut mult = 0u32;
@@ -354,7 +368,7 @@ fn parse_atoms(formula: &str) -> Result<Vec<(String, u32)>, &'static str> {
             }
             add_atom(&mut atoms, sym, cnt.max(1));
         } else {
-            return Err(strings::get().unknown_symbol);
+            return Err(Lang::current().t("redox.unknown_symbol"));
         }
     }
     Ok(atoms)

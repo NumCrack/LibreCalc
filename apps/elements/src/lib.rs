@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_std]
 
-mod chemistry;
+use librecalc_i18n::Lang;
+
 mod data;
-mod strings;
 
 use core::fmt::{self, Write};
 use data::{ELEMENTS, Element, Family, unpack};
 use graphite_ui::{Align, Font, Icon, Ui, color::*};
-use librecalc_abi::Key;
+use n0120_hardware::keyboard::Key;
 
 librecalc_abi::app!(
-    strings::APP_NAMES,
+    "apps.elements",
     main,
     graphite_ui::app_icon(Icon::CircleDashed, SKY_500),
     EXAM
@@ -162,14 +162,14 @@ fn render(ui: &mut Ui, state: &mut State) {
 }
 
 fn render_table(ui: &mut Ui, state: &mut State) {
-    let s = strings::get();
+    let s = Lang::current();
     let el = &ELEMENTS[state.selected];
     let mut header = StackBuf::<64>::new();
     let _ = write!(
         header,
         "Z={} {} ({}) - {} g/mol",
         el.z,
-        s.name(el),
+        s.list("chemistry.element_names")[usize::from(el.z) - 1],
         unpack(&el.symbol),
         unpack(&el.molar_mass)
     );
@@ -222,9 +222,11 @@ fn render_table(ui: &mut Ui, state: &mut State) {
             .gap(6)
             .align(Align::Center)
             .show(|ui| {
-                ui.text(s.family(el.family)).color(SKY_400).font(Font::Small);
+                ui.text(s.list("elements.families")[el.family as usize])
+                    .color(SKY_400)
+                    .font(Font::Small);
                 ui.spacer();
-                ui.text(s.table_hint)
+                ui.text(s.t("elements.table_hint"))
                     .color(NEUTRAL_400)
                     .font(Font::Small);
             });
@@ -248,12 +250,12 @@ fn info_row(ui: &mut Ui, label: &str, value: &str) {
 }
 
 fn render_details(ui: &mut Ui, el: &Element) {
-    let s = strings::get();
+    let s = Lang::current();
     let mut title = StackBuf::<64>::new();
     let _ = write!(
         title,
         "{} ({}) - Z={}",
-        s.name(el),
+        s.list("chemistry.element_names")[usize::from(el.z) - 1],
         unpack(&el.symbol),
         el.z
     );
@@ -269,40 +271,52 @@ fn render_details(ui: &mut Ui, el: &Element) {
         .show(|ui| {
             buf.len = 0;
             let _ = write!(buf, "{}", el.z);
-            info_row(ui, s.atomic_number, buf.as_str());
+            info_row(ui, s.t("elements.atomic_number"), buf.as_str());
 
             buf.len = 0;
             let _ = write!(buf, "{}", el.a);
-            info_row(ui, s.mass_number, buf.as_str());
+            info_row(ui, s.t("elements.mass_number"), buf.as_str());
 
             buf.len = 0;
             let _ = write!(buf, "{} g.mol⁻¹", unpack(&el.molar_mass));
-            info_row(ui, s.molar_mass, buf.as_str());
+            info_row(ui, s.t("elements.molar_mass"), buf.as_str());
 
-            info_row(ui, s.configuration, unpack(&el.config));
-            info_row(ui, s.electronegativity, unpack(&el.electronegativity));
-            info_row(ui, s.family, s.family(el.family));
-            info_row(ui, s.radius, unpack(&el.radius));
-            info_row(ui, s.state, s.state(el.state));
-            info_row(ui, s.melting, unpack(&el.t_fus));
-            info_row(ui, s.boiling, unpack(&el.t_ebu));
+            info_row(ui, s.t("elements.configuration"), unpack(&el.config));
+            info_row(
+                ui,
+                s.t("elements.electronegativity"),
+                unpack(&el.electronegativity),
+            );
+            info_row(
+                ui,
+                s.t("elements.family"),
+                s.list("elements.families")[el.family as usize],
+            );
+            info_row(ui, s.t("elements.radius"), unpack(&el.radius));
+            info_row(
+                ui,
+                s.t("elements.state"),
+                s.list("elements.states")[el.state as usize],
+            );
+            info_row(ui, s.t("elements.melting"), unpack(&el.t_fus));
+            info_row(ui, s.t("elements.boiling"), unpack(&el.t_ebu));
 
             buf.len = 0;
             let _ = write!(buf, "{} g.cm⁻³", unpack(&el.density));
-            info_row(ui, s.density, buf.as_str());
+            info_row(ui, s.t("elements.density"), buf.as_str());
 
             buf.len = 0;
             let _ = write!(buf, "{} J.mol⁻¹", unpack(&el.e_ea));
-            info_row(ui, s.electron_affinity, buf.as_str());
+            info_row(ui, s.t("elements.electron_affinity"), buf.as_str());
 
-            info_row(ui, s.ionisation, unpack(&el.e_i));
+            info_row(ui, s.t("elements.ionisation"), unpack(&el.e_i));
 
             ui.divider();
             ui.column().padding(4, 4).show(|ui| {
-                ui.text(s.conditions)
+                ui.text(s.t("elements.conditions"))
                     .color(NEUTRAL_400)
                     .font(Font::Small);
-                ui.text(s.conditions_note)
+                ui.text(s.t("elements.conditions_note"))
                     .color(NEUTRAL_400)
                     .font(Font::Small);
             });

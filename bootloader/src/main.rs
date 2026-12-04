@@ -296,3 +296,8 @@ fn main() -> ! {
         }
     }
 }
+
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    n0120_hardware::panic(info)
+}

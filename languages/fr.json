@@ -12,23 +12,11 @@
     "not_opened_why": "Trop d'apps ouvertes, ou mémoire pleine."
   },
   "home": {
-    "app_name": "Accueil",
     "no_apps": "Aucune app installée"
   },
   "calculation": {
-    "app_name": "Calcul",
-    "empty_hint": "Calcul exact, complexes, dérivées, intégrales. [Toolbox] / [Var]",
     "toolbox": "Boîte à outils",
     "variables": "Variables stockées",
-    "settings": "Réglages Calcul",
-    "input_label": "Calcul : ",
-    "exact_label": "Exact : ",
-    "decimal_label": "Décimal : ",
-    "simplified_label": "Forme réduite : ",
-    "polar_label": "Polaire : ",
-    "details": "Détails du résultat",
-    "close": "Fermer",
-    "reuse": "Réutiliser",
     "toolbox_categories": [
       "Analyse (d/dx, ∫, Σ, Π)",
       "Nombres complexes",
@@ -97,13 +85,6 @@
         "Trace trace(M)",
         "Comatrice transposée adj(M)"
       ]
-    ],
-    "settings_options": [
-      "Angle : Radians (RAD)",
-      "Angle : Degrés (DEG)",
-      "Angle : Grades (GRAD)",
-      "Complexes : Cartésien (a+bi)",
-      "Complexes : Polaire (r·e^iθ)"
     ],
     "errors": [
       "Erreur de syntaxe",
@@ -239,7 +220,6 @@
     ]
   },
   "clock": {
-    "app_name": "Horloge",
     "clock": "Horloge",
     "stopwatch": "Chronomètre",
     "running": "En cours...",
@@ -247,7 +227,6 @@
     "ready": "Prêt"
   },
   "elements": {
-    "app_name": "Elements",
     "families": [
       "Non-metaux",
       "Gaz nobles",
@@ -283,7 +262,6 @@
     "conditions_note": "(masse volumique et pression pour temperature ambiante)."
   },
   "redox": {
-    "app_name": "Redox",
     "input_placeholder": "Ex: MnO4- + Fe2+ -> Mn2+ + Fe3+",
     "insert": "Inserer espece / element",
     "pairs": "Couples Ox / Red",
@@ -311,7 +289,6 @@
     "unknown_symbol": "Symbole inconnu"
   },
   "settings": {
-    "app_name": "Paramètres",
     "title": "Paramètres",
     "precision_title": "Chiffres significatifs",
     "set_time": "Régler l'heure",
@@ -361,5 +338,14 @@
     "exam_confirm_message": "Seul un ordinateur pourra le désactiver.",
     "enable": "Activer",
     "exam_confirm_title": "Activer le mode examen ?"
+  },
+  "apps": {
+    "home": "Accueil",
+    "calculation": "Calcul",
+    "clock": "Horloge",
+    "elements": "Elements",
+    "redox": "Redox",
+    "settings": "Paramètres",
+    "hello": "UITest"
   }
 }

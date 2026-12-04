@@ -6,4 +6,5 @@ license.workspace = true
 publish = false
 
 [dependencies]
+n0120-hardware.workspace = true
 rlsf.workspace = true

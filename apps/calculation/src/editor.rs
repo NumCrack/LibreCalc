@@ -3,7 +3,7 @@
 use alloc::{string::String, vec, vec::Vec};
 use core::iter::Peekable;
 use graphite_ui::{Command, Font, Shape, text_size};
-use librecalc_abi::Rect;
+use n0120_hardware::Rect;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
@@ -89,43 +89,43 @@ impl Editor {
         self.enter(pos, slot, false);
     }
 
+    /// Types `text` at the cursor, unless the expression would get longer than 160 characters.
     pub fn type_str(&mut self, text: &str) {
-        text.chars().for_each(|c| self.type_char(c));
-    }
-
-    pub fn type_char(&mut self, c: char) {
-        let pos = self.pos;
-        let row = at(&mut self.root, &self.path);
-        match c {
-            '/' => {
-                // The operand before the cursor becomes the numerator.
-                let start = operand_start(row, pos);
-                let numerator: Row = row.drain(start..pos).collect();
-                let slot = usize::from(!numerator.is_empty());
-                row.insert(start, Item::Node(Kind::Fraction, vec![numerator, Row::new()]));
-                self.enter(start, slot, false);
-            }
-            '^' => self.node(Kind::Power, 0),
-            '√' => self.node(Kind::Sqrt, 0),
-            '|' => self.node(Kind::Abs, 0),
-            '(' => self.node(Kind::Paren(false), 0),
-            ')' => {
-                let Some(depth) = (0..self.path.len())
-                    .rev()
-                    .find(|&depth| matches!(self.kind(depth), Kind::Paren(_)))
-                else {
-                    return;
-                };
-                let (item, _) = self.path[depth];
-                self.path.truncate(depth);
-                if let Item::Node(kind, _) = &mut at(&mut self.root, &self.path)[item] {
-                    *kind = Kind::Paren(true);
+        if self.text().len() + text.len() > 160 {
+            return;
+        }
+        for c in text.chars() {
+            let pos = self.pos;
+            let row = at(&mut self.root, &self.path);
+            match c {
+                '/' => {
+                    // The operand before the cursor becomes the numerator.
+                    let start = operand_start(row, pos);
+                    let numerator: Row = row.drain(start..pos).collect();
+                    let slot = usize::from(!numerator.is_empty());
+                    row.insert(start, Item::Node(Kind::Fraction, vec![numerator, Row::new()]));
+                    self.enter(start, slot, false);
                 }
-                self.pos = item + 1;
-            }
-            c => {
-                row.insert(pos, Item::Char(c));
-                self.pos += 1;
+                '^' => self.node(Kind::Power, 0),
+                '√' => self.node(Kind::Sqrt, 0),
+                '|' => self.node(Kind::Abs, 0),
+                '(' => self.node(Kind::Paren(false), 0),
+                ')' => {
+                    let Some(depth) = (0..self.path.len()).rev().find(|&depth| matches!(self.kind(depth), Kind::Paren(_)))
+                    else {
+                        continue;
+                    };
+                    let (item, _) = self.path[depth];
+                    self.path.truncate(depth);
+                    if let Item::Node(kind, _) = &mut at(&mut self.root, &self.path)[item] {
+                        *kind = Kind::Paren(true);
+                    }
+                    self.pos = item + 1;
+                }
+                c => {
+                    row.insert(pos, Item::Char(c));
+                    self.pos += 1;
+                }
             }
         }
     }
@@ -234,7 +234,6 @@ impl Editor {
         draw(&self.root, Some((&self.path, self.pos)), style)
     }
 }
-
 
 fn write(row: &[Item], out: &mut String) {
     for (index, item) in row.iter().enumerate() {
@@ -390,15 +389,26 @@ pub struct Style {
     pub input: bool,
 }
 
-/// Width, height, shapes from the top left corner, and the cursor's x.
-pub type Drawing = (i16, i16, Vec<Command>, i16);
+/// Shapes from the top left corner, the space they take, and the cursor's x.
+pub struct Drawing {
+    pub width: i16,
+    pub height: i16,
+    pub shapes: Vec<Command>,
+    pub caret: i16,
+}
 
 pub fn draw(row: &Row, cursor: Option<(&[(usize, usize)], usize)>, style: &Style) -> Drawing {
-    let mut laid = lay(row, Font::Body, cursor, style, false);
-    for shape in &mut laid.shapes {
-        shape.rect.y += laid.above;
-    }
-    (laid.width + 1, laid.above + laid.below, laid.shapes, laid.caret.unwrap_or(0))
+    let laid = lay(row, Font::Body, cursor, style, false);
+    let (width, height, caret) = (laid.width + 1, laid.above + laid.below, laid.caret.unwrap_or(0));
+    Drawing { width, height, shapes: moved(laid.shapes, 0, laid.above).collect(), caret }
+}
+
+/// `shapes` moved by `x`, `y`.
+pub fn moved(shapes: Vec<Command>, x: i16, y: i16) -> impl Iterator<Item = Command> {
+    shapes.into_iter().map(move |mut shape| {
+        (shape.rect.x, shape.rect.y) = (shape.rect.x + x, shape.rect.y + y);
+        shape
+    })
 }
 
 /// Shapes from the left end of the math axis (fraction bars sit on it).
@@ -413,20 +423,18 @@ struct Laid {
 
 impl Laid {
     fn put(&mut self, part: Laid, x: i16, y: i16) {
-        self.shapes.extend(part.shapes.into_iter().map(|mut shape| {
-            shape.rect.x += x;
-            shape.rect.y += y;
-            shape
-        }));
         self.caret = self.caret.or(part.caret.map(|caret| caret + x));
         self.above = self.above.max(part.above - y);
         self.below = self.below.max(part.below + y);
+        self.shapes.extend(moved(part.shapes, x, y));
+    }
+
+    fn push(&mut self, rect: Rect, color: u16, shape: Shape) {
+        self.shapes.push(Command { rect, clip: rect, color, shape });
     }
 
     fn fill(&mut self, x: i16, y: i16, width: i16, height: i16, color: u16) {
-        let rect = Rect { x, y, width, height };
-        let shape = Shape::Fill { radius: 0, alpha: 255 };
-        self.shapes.push(Command { rect, clip: rect, color, shape });
+        self.push(Rect { x, y, width, height }, color, Shape::Fill { radius: 0, alpha: 255 });
     }
 
     /// A one pixel line, as a staircase.
@@ -438,10 +446,8 @@ impl Laid {
     }
 
     fn text(&mut self, c: char, x: i16, font: Font, color: u16) -> i16 {
-        let mut buffer = [0; 4];
-        let size = text_size(c.encode_utf8(&mut buffer), font);
-        let rect = Rect { x, y: -size.height / 2, ..size };
-        self.shapes.push(Command { rect, clip: rect, color, shape: Shape::Text(c.into(), font) });
+        let size = text_size(c.encode_utf8(&mut [0; 4]), font);
+        self.push(Rect { x, y: -size.height / 2, ..size }, color, Shape::Text(c.into(), font));
         size.width
     }
 }
@@ -568,10 +574,8 @@ fn lay(row: &[Item], font: Font, cursor: Option<(&[(usize, usize)], usize)>, sty
         laid.caret = Some(laid.width);
     }
     if row.is_empty() && boxed {
-        laid.fill(1, -(line - 6) / 2, 7, line - 6, style.faint);
-        if let Some(Command { shape, .. }) = laid.shapes.last_mut() {
-            *shape = Shape::Outline { radius: 1, alpha: 255 };
-        }
+        let rect = Rect { x: 1, y: -(line - 6) / 2, width: 7, height: line - 6 };
+        laid.push(rect, style.faint, Shape::Outline { radius: 1, alpha: 255 });
         laid.width = 9;
     }
     if let (Some(_), Some(x)) = (here, laid.caret) {

@@ -2,6 +2,7 @@
 
 /* Links a native app (.lca) into place: pass --defsym=__app_flash=<address in app flash>. */
 ENTRY(_start)
+PROVIDE(__custom_apps_start = 0);
 
 /* App globals live on one 4 KiB page at the start of AXI SRAM; the stack goes anywhere, see
    kernel/src/process.rs. */
@@ -58,3 +59,5 @@ SECTIONS
 ASSERT(__bss_end <= 0x24001000, "app globals outgrew their 4 KiB page");
 ASSERT(__app_heap == __app_ram, "the allocator table must start the app's globals: is app!() missing?");
 ASSERT(__app_name - __app_header == 40, "the app header is 10 words: is __app_flags missing?");
+ASSERT(__app_flash % 4096 == 0, "app flash address must be 4 KiB aligned");
+ASSERT(__app_flash >= __custom_apps_start && __app_end <= 0x903F0000, "app is outside its flash range");

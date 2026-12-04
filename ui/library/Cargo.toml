@@ -12,5 +12,6 @@ test = false
 bench = false
 
 [dependencies]
-graphite-ui.workspace = true
+librecalc-i18n = { workspace = true, features = ["shared-library"] }
+graphite-ui = { workspace = true, features = ["shared-library"] }
 librecalc-abi.workspace = true

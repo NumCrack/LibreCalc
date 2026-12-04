@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use crate::{Command, Font, Icon, Shape, character, color::*, draw, text_size};
 use alloc::{string::String, vec::Vec};
-use librecalc_abi::{AppHeader, Error, Key, Lang, Rect, SCREEN_COPY, setting};
+use librecalc_abi::{AppHeader, Error, setting};
+use librecalc_i18n::Lang;
+use n0120_hardware::{Rect, keyboard::Key};
 
 #[derive(Clone, Copy, Default)]
 pub struct Theme {
@@ -52,6 +54,11 @@ const SCREEN: Rect = Rect {
     width: 320,
     height: 240,
 };
+
+/// The screen is drawn this many rows at a time, into a buffer on the stack, and each strip goes
+/// to the display right away: the display keeps the picture, so the kit needs no copy of it.
+/// `render` and `slide` are never inlined, so the buffer is only on the stack while they draw.
+const ROWS: i16 = 6;
 
 #[derive(Clone, Copy, Default)]
 pub enum Align {
@@ -195,7 +202,6 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
         ..Ui::default()
     };
     let mut previous = Vec::new();
-    let frame = unsafe { core::slice::from_raw_parts_mut(SCREEN_COPY as *mut u16, 320 * 240) };
     let mut repeat = 0;
     loop {
         ui.theme = if librecalc_abi::setting(setting::THEME) == Ok(1) {
@@ -224,10 +230,13 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
         ui.column().background(background).show(|ui| {
             app(ui);
             let lang = Lang::current();
-            let s = lang.pick(&crate::strings::STRINGS);
+            let s = lang;
             if ui.leave_exam {
-                let buttons = [s.no, s.yes];
-                if let Some(picked) = ui.dialog(s.leave_exam, s.computer_connected, &buttons).0 {
+                let buttons = [s.t("ui.no"), s.t("ui.yes")];
+                if let Some(picked) = ui
+                    .dialog(s.t("ui.leave_exam"), s.t("ui.computer_connected"), &buttons)
+                    .0
+                {
                     ui.leave_exam = false;
                     if picked == 1 {
                         let _ = librecalc_abi::leave_exam();
@@ -237,11 +246,11 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
             let Some((failed, error)) = ui.failed else {
                 return;
             };
-            let name = unsafe { &*(failed as *const AppHeader) }.name_in(lang);
+            let name = lang.t(unsafe { &*(failed as *const AppHeader) }.name());
             let (title, why) = match error {
-                Error::EFAULT => (s.crashed, s.crashed_why),
-                Error::EINTR => (s.force_closed, s.force_closed_why),
-                _ => (s.not_opened, s.not_opened_why),
+                Error::EFAULT => (s.t("ui.crashed"), s.t("ui.crashed_why")),
+                Error::EINTR => (s.t("ui.force_closed"), s.t("ui.force_closed_why")),
+                _ => (s.t("ui.not_opened"), s.t("ui.not_opened_why")),
             };
             let title = title.replace("{app}", name);
             if ui.dialog(&title, why, &["OK"]).0.is_some() {
@@ -347,12 +356,12 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
         }
         match ui.entrance.take() {
             Some(from) => {
-                slide(&ui.commands, from, frame);
+                slide(&ui.commands, from);
                 ui.held = librecalc_abi::wait_event(ui.held, 0).unwrap_or(ui.held);
             }
-            None => render(&ui.commands, &previous, frame),
+            None => render(&ui.commands, &previous),
         }
-        previous = core::mem::take(&mut ui.commands);
+        core::mem::swap(&mut previous, &mut ui.commands);
 
         ui.keys = next_keys(&mut ui.held, &mut repeat, ui.animating, ui.repaint_at);
     }
@@ -388,43 +397,36 @@ fn next_keys(held: &mut u64, repeat: &mut u64, animating: bool, repaint_at: u64)
     }
 }
 
-fn render(commands: &[Command], previous: &[Command], frame: &mut [u16]) {
+#[inline(never)]
+fn render(commands: &[Command], previous: &[Command]) {
     fn strip(commands: &[Command], top: i16) -> impl Iterator<Item = &Command> {
         commands.iter().filter(move |command| {
-            command.rect.y < top + 30 && top < command.rect.y + command.rect.height
+            command.rect.y - 2 < top + ROWS
+                && top < command.rect.y + command.rect.height + 2
         })
     }
-    let changed: Vec<i16> = (0..240)
-        .step_by(30)
-        .filter(|&top| !strip(commands, top).eq(strip(previous, top)))
-        .collect();
-    for &top in &changed {
-        draw(
-            commands,
-            &mut frame[top as usize * 320..][..320 * 30],
-            Rect {
-                y: top,
-                height: 30,
-                ..SCREEN
-            },
-        );
-    }
-    if let (Some(&top), Some(&last)) = (changed.first(), changed.last()) {
-        let rows = Rect {
+    let mut pixels = [0; 320 * ROWS as usize];
+    let changed = (0..240)
+        .step_by(ROWS as usize)
+        .filter(|&top| !strip(commands, top).eq(strip(previous, top)));
+    for (index, top) in changed.enumerate() {
+        let rect = Rect {
             y: top,
-            height: last + 30 - top,
+            height: ROWS,
             ..SCREEN
         };
-        let _ = librecalc_abi::display_wait_for_vblank();
-        let _ = librecalc_abi::display_push_rect(
-            rows,
-            &frame[top as usize * 320..(last as usize + 30) * 320],
-        );
+        draw(commands, &mut pixels, rect);
+        if index == 0 {
+            let _ = librecalc_abi::display_wait_for_vblank();
+        }
+        let _ = librecalc_abi::display_push_rect(rect, &pixels);
     }
 }
 
-fn slide(commands: &[Command], from: i16, frame: &mut [u16]) {
-    draw(commands, frame, SCREEN);
+/// Slides the screen in from `from`, drawing the part that is in view again for every frame.
+#[inline(never)]
+fn slide(commands: &[Command], from: i16) {
+    let mut pixels = [0; 320 * ROWS as usize];
     let to = Rect {
         x: from,
         ..Rect::default()
@@ -437,16 +439,18 @@ fn slide(commands: &[Command], from: i16, frame: &mut [u16]) {
     loop {
         let (now, mut moving) = (librecalc_abi::uptime().unwrap_or(0), false);
         let x = motion.value(0, now, 260, &mut moving);
-        let (width, skip) = (320 - x.abs(), (-x).max(0) as usize);
+        let shown = Rect {
+            x: (-x).max(0),
+            y: 0,
+            width: 320 - x.abs(),
+            height: ROWS,
+        };
+        let pixels = &mut pixels[..shown.width as usize * ROWS as usize];
         let _ = librecalc_abi::display_wait_for_vblank();
-        for (y, row) in (0..).zip(frame.chunks(320)) {
-            let rect = Rect {
-                x: x.max(0),
-                y,
-                width,
-                height: 1,
-            };
-            let _ = librecalc_abi::display_push_rect(rect, &row[skip..skip + width as usize]);
+        for y in (0..240).step_by(ROWS as usize) {
+            let area = Rect { y, ..shown };
+            draw(commands, pixels, area);
+            let _ = librecalc_abi::display_push_rect(Rect { x: x.max(0), ..area }, pixels);
         }
         if !moving {
             break;
@@ -860,8 +864,16 @@ impl Ui {
                     height: ((rect.y + rect.height).min(clip.y + clip.height) - top).max(0),
                 };
                 for shape in shapes {
-                    let rect = Rect { x: rect.x + shape.rect.x, y: rect.y + shape.rect.y, ..shape.rect };
-                    self.commands.push(Command { rect, clip, ..shape.clone() });
+                    let rect = Rect {
+                        x: rect.x + shape.rect.x,
+                        y: rect.y + shape.rect.y,
+                        ..shape.rect
+                    };
+                    self.commands.push(Command {
+                        rect,
+                        clip,
+                        ..shape.clone()
+                    });
                 }
             }
             _ => {}

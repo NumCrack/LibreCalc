@@ -6,14 +6,11 @@ import sys
 import zlib
 from pathlib import Path
 
-assert len(sys.argv) in (4, 8), "Usage: pack_dfu.py BOOTLOADER TABLE [KERNEL UI_LIB MATH_LIB APPS] OUTPUT"
-bootloader, trampoline, *kernel, output = map(Path, sys.argv[1:])
+assert len(sys.argv) in (4, 5), "Usage: pack_dfu.py BOOTLOADER TABLE [FIRMWARE] OUTPUT"
+bootloader, trampoline, *firmware, output = map(Path, sys.argv[1:])
 assert bootloader.stat().st_size <= 0x7FA00
 assert trampoline.stat().st_size == 13 * 4
 
-# Slot A: 512 KiB kernel, 256 KiB UI lib, 256 KiB Math lib, then apps up to the settings log.
-for path, limit in zip(kernel, (0x80000, 0x40000, 0x40000, 0x2F0000)):
-    assert path.stat().st_size <= limit, f"{path} is too large"
 
 def build_dfu(pairs, dest: Path):
     elements = b""
@@ -27,17 +24,11 @@ def build_dfu(pairs, dest: Path):
     image += struct.pack("<HHHH3sB", 0, 0xA291, 0x0483, 0x011A, b"UFD", 16)
     dest.write_bytes(image + struct.pack("<I", zlib.crc32(image) ^ 0xFFFFFFFF))
 
-all_pairs = list(zip(
-    (0x08000000, 0x0807FC00, 0x90000000, 0x90080000, 0x900C0000, 0x90100000),
-    (bootloader, trampoline, *kernel),
-))
-build_dfu(all_pairs, output)
 
-# Génère aussi un DFU strictement limité à la Flash externe (0x90000000+) :
-# aucune écriture ni effacement possible sur la Flash interne du STM32H7 (0x08000000).
-if kernel:
-    ext_pairs = list(zip(
-        (0x90000000, 0x90080000, 0x900C0000, 0x90100000),
-        kernel,
-    ))
+ext_pairs = []
+if firmware:
+    assert 0 < firmware[0].stat().st_size <= 0x3F0000, "firmware overlaps settings or is empty"
+    ext_pairs = [(0x90000000, firmware[0])]
     build_dfu(ext_pairs, output.with_name(output.stem + "-ext.dfu"))
+
+build_dfu([(0x08000000, bootloader), (0x0807FC00, trampoline), *ext_pairs], output)

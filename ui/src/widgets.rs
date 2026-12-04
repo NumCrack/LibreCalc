@@ -2,7 +2,7 @@
 
 use crate::{Align, Font, Icon, Response, Theme, Ui};
 use alloc::string::String;
-use librecalc_abi::Key;
+use n0120_hardware::keyboard::Key;
 
 pub struct Change<T>(pub Option<T>);
 

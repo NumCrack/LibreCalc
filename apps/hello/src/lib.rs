@@ -5,9 +5,14 @@ extern crate alloc;
 
 use alloc::string::String;
 use graphite_ui::{Align, Icon, Ui, color::*};
-use librecalc_abi::{Key, setting};
+use librecalc_abi::setting;
+use n0120_hardware::keyboard::Key;
 
-librecalc_abi::app!("UITest", main, graphite_ui::app_icon(Icon::Smile, ROSE_500));
+librecalc_abi::app!(
+    "apps.hello",
+    main,
+    graphite_ui::app_icon(Icon::Smile, ROSE_500)
+);
 
 #[derive(Default)]
 struct State {

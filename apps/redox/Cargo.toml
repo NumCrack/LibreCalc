@@ -11,9 +11,7 @@ test = false
 bench = false
 
 [dependencies]
+n0120-hardware.workspace = true
+librecalc-i18n.workspace = true
 graphite-ui.workspace = true
 librecalc-abi.workspace = true
-
-# Turns languages/*.json into Rust (see tools/i18n.rs).
-[build-dependencies]
-serde_json.workspace = true

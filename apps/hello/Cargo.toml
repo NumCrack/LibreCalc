@@ -15,5 +15,6 @@ bench = false
 crash = []
 
 [dependencies]
+n0120-hardware.workspace = true
 graphite-ui.workspace = true
 librecalc-abi.workspace = true

@@ -6,59 +6,11 @@ pub use status::Error;
 
 pub mod app;
 pub use app::{AppAllocator, AppHeader};
-mod lang;
-pub use lang::Lang;
 pub mod syscalls;
-pub use syscalls::{CHARACTERS, Key, Rect};
-pub const SCREEN_COPY: usize = 0x2400_1000;
+use n0120_hardware::Rect;
 
-pub const LIBRARY: u32 = 0x9008_0000;
-pub const MATH_LIBRARY: u32 = 0x900C_0000;
-pub const APP_FLASH: core::ops::Range<u32> = 0x9010_0000..SETTINGS;
 pub const SETTINGS: u32 = 0x903F_0000;
 
-pub mod setting {
-    /// 0 = Sombre, 1 = Clair
-    pub const THEME: u32 = 0;
-    /// 0 = Radians, 1 = Degrés, 2 = Grad
-    pub const ANGLE_UNIT: u32 = 1;
-    /// 0 = Décimal, 1 = Scientifique, 2 = Ingénieur
-    pub const DISPLAY_MODE: u32 = 2;
-    /// Nombre de chiffres significatifs (1..=14, 0 = défaut 10)
-    pub const PRECISION: u32 = 3;
-    /// 0 = Naturelle, 1 = En ligne
-    pub const INPUT_FORMAT: u32 = 4;
-    /// 0 = Réel, 1 = Algébrique (a+bi), 2 = Exponentielle (r·e^iθ)
-    pub const COMPLEX_FORMAT: u32 = 5;
-    /// 0 = Grand, 1 = Petit
-    pub const PYTHON_FONT: u32 = 6;
-    /// A [`crate::Lang`]: 0 = Français, 1 = English, 2 = Nederlands. English until one is picked.
-    pub const LANGUAGE: u32 = 7;
-    /// Luminosité (1..=15, 0 = défaut 8)
-    pub const BRIGHTNESS: u32 = 8;
-    /// 0 = Désactivé, 1 = Activé (Mode examen démo)
-    pub const EXAM_MODE: u32 = 9;
-    /// Dernière heure réglée : (heures << 16) | (minutes << 8) | secondes
-    pub const TIME: u32 = 10;
-    pub const COUNT: usize = 11;
-}
+pub mod setting;
 
 crate::syscall_definitions!(app_calls);
-
-fn call(number: u32, [a0, a1, a2, a3]: [u32; 4]) -> Result<u64, Error> {
-    let (status, low, high): (i32, u32, u32);
-    unsafe {
-        core::arch::asm!(
-            "svc 0",
-            in("r12") number,
-            inlateout("r0") a0 => status,
-            inlateout("r1") a1 => low,
-            inlateout("r2") a2 => high,
-            in("r3") a3,
-        );
-    }
-    match status {
-        0 => Ok(u64::from(low) | u64::from(high) << 32),
-        error => Err(Error::from_code(error)),
-    }
-}

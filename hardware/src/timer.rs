@@ -42,21 +42,33 @@ pub fn micros() -> u64 {
 }
 
 pub fn sleep_until(deadline: u64) {
-    let timer = unsafe { &*stm32h725::TIM2::ptr() };
-    // At most half a wrap ahead, so the compare match can't be missed.
-    let wait = deadline.saturating_sub(micros()).min(1 << 31) as u32;
-    if wait > 0 {
-        timer
-            .ccr1()
-            .write(|w| unsafe { w.bits(timer.cnt().read().bits().wrapping_add(wait)) });
+    cortex_m::interrupt::free(|_| {
+        let now = micros();
+        let wake = deadline.min(now.saturating_add(1 << 31));
+        if wake <= now {
+            return;
+        }
+
+        let timer = unsafe { &*stm32h725::TIM2::ptr() };
+        timer.ccr1().write(|w| unsafe { w.bits(wake as u32) });
+        timer.sr().write(|w| w.cc1if().clear());
         timer.dier().modify(|_, w| w.cc1ie().set_bit());
-        cortex_m::asm::wfi();
-    }
+        if micros() < wake {
+            cortex_m::asm::dsb();
+            cortex_m::asm::wfi();
+        }
+
+        timer.dier().modify(|_, w| w.cc1ie().clear_bit());
+        timer.sr().write(|w| w.cc1if().clear());
+        cortex_m::asm::dsb();
+        NVIC::unpend(Interrupt::TIM2);
+        if timer.sr().read().uif().bit_is_set() {
+            NVIC::pend(Interrupt::TIM2);
+        }
+    });
 }
 
 #[interrupt]
 fn TIM2() {
-    let timer = unsafe { &*stm32h725::TIM2::ptr() };
-    timer.sr().write(|w| unsafe { w.bits(!(1 << 1)) }); // Clear only the compare flag.
     micros();
 }

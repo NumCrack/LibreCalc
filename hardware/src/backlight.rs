@@ -4,27 +4,37 @@ use crate::mcu::{BACKLIGHT_PIN, delay_us};
 
 const PULSE_US: u32 = 20;
 
-pub struct Backlight(u8);
+pub struct Backlight(Option<u8>);
 
 impl Backlight {
     pub const MAX_LEVEL: u8 = 15;
 
     pub fn new(level: u8) -> Self {
-        let port = unsafe { &*stm32h7::stm32h725::GPIOD::ptr() };
-        cortex_m::interrupt::free(|_| {
-            port.bsrr().write(|w| unsafe { w.bits(1 << BACKLIGHT_PIN) });
-            delay_us(50);
-            let mut backlight = Self(Self::MAX_LEVEL);
-            backlight.set_level(level);
-            backlight
-        })
+        let mut backlight = Self(None);
+        backlight.set_level(level);
+        backlight
+    }
+
+    pub fn turn_off(&mut self) {
+        if self.0.take().is_some() {
+            let port = unsafe { &*stm32h7::stm32h725::GPIOD::ptr() };
+            port.bsrr()
+                .write(|w| unsafe { w.bits(1 << (BACKLIGHT_PIN + 16)) });
+            // Hold EN low long enough to reset the driver's brightness counter.
+            delay_us(4_000);
+        }
     }
 
     pub fn set_level(&mut self, level: u8) {
         let port = unsafe { &*stm32h7::stm32h725::GPIOD::ptr() };
         let target = level.min(Self::MAX_LEVEL);
         cortex_m::interrupt::free(|_| {
-            for _ in 0..((self.0 + Self::MAX_LEVEL + 1 - target) & Self::MAX_LEVEL) {
+            let current = self.0.unwrap_or_else(|| {
+                port.bsrr().write(|w| unsafe { w.bits(1 << BACKLIGHT_PIN) });
+                delay_us(50);
+                Self::MAX_LEVEL
+            });
+            for _ in 0..((current + Self::MAX_LEVEL + 1 - target) & Self::MAX_LEVEL) {
                 port.bsrr()
                     .write(|w| unsafe { w.bits(1 << (BACKLIGHT_PIN + 16)) });
                 delay_us(PULSE_US);
@@ -32,6 +42,6 @@ impl Backlight {
                 delay_us(PULSE_US);
             }
         });
-        self.0 = target;
+        self.0 = Some(target);
     }
 }

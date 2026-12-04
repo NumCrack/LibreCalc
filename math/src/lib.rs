@@ -18,8 +18,11 @@ pub mod vm;
 pub use abi::*;
 pub use arena::Arena;
 
-/// Adresse en Flash de la table partagée `librecalc-math.bin`
-const TABLE: *const MathTable = librecalc_abi::MATH_LIBRARY as *const MathTable;
+unsafe extern "Rust" {
+    static LIBRECALC_MATH_TABLE: MathTable;
+}
+
+const TABLE: *const MathTable = &raw const LIBRECALC_MATH_TABLE;
 
 #[inline]
 pub fn reset_arena(ctx: &mut MathContext) {

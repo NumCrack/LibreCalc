@@ -79,3 +79,8 @@ fn main() -> ! {
     let _ = librecalc_abi::exit(0);
     unreachable!("exit returned to the boot thread")
 }
+
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    n0120_hardware::panic(info)
+}

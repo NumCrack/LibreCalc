@@ -22,8 +22,7 @@ const BODY: Rectangle = Rectangle::new(Point::new(0, 19), Size::new(320, 221));
 const STACK_RAM: [core::ops::Range<u32>; 2] = [DTCM, AXI_SRAM];
 const TRACE_ADDRESSES: usize = 12;
 
-#[panic_handler]
-fn panic(info: &PanicInfo<'_>) -> ! {
+pub fn panic(info: &PanicInfo<'_>) -> ! {
     cortex_m::interrupt::disable();
 
     let msp = cortex_m::register::msp::read();

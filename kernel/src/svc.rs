@@ -2,8 +2,8 @@
 
 use cortex_m::register::control::{self, Npriv};
 use cortex_m_rt::ExceptionFrame;
-use librecalc_abi::{Error, Rect};
-use n0120_hardware::{EXTERNAL_FLASH_END, EXTERNAL_FLASH_START};
+use librecalc_abi::Error;
+use n0120_hardware::{EXTERNAL_FLASH_END, EXTERNAL_FLASH_START, Rect};
 
 use crate::{memory, process};
 

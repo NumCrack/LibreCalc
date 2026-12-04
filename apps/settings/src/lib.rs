@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_std]
 
+use librecalc_i18n::Lang;
+use n0120_hardware::keyboard::Key;
+
 extern crate alloc;
 
 use alloc::format;
 use alloc::string::ToString;
-use graphite_ui::{Align, Font, Icon};
-use librecalc_abi::{Key, Lang, setting};
+use graphite_ui::{Align, Font, Icon, Ui};
+use librecalc_abi::setting;
 
-mod strings;
-
-librecalc_abi::app!(strings::APP_NAMES, main, 1, EXAM);
+librecalc_abi::app!("apps.settings", main, 1, EXAM);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -36,16 +37,13 @@ fn get_brightness() -> i16 {
     if raw == 0 { 8 } else { (raw.min(15)) as i16 }
 }
 
-fn parse_precision_safe(input: &str) -> Option<u32> {
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let val: i32 = trimmed.parse().ok()?;
-    if (1..=14).contains(&val) {
-        Some(val as u32)
-    } else {
-        None
+fn choice(ui: &mut Ui, key: u32, title: &str, options: &[&str]) {
+    let index = read_u32(key, 0) as usize % options.len();
+    if ui
+        .list_row(Icon::CircleDashed, title, options[index])
+        .clicked
+    {
+        let _ = librecalc_abi::set_setting(key, ((index + 1) % options.len()) as u32);
     }
 }
 
@@ -76,7 +74,7 @@ fn main() -> u32 {
 
     graphite_ui::run(|ui| {
         let lang = Lang::current();
-        let s = lang.pick(&strings::STRINGS);
+        let s = lang;
 
         // Quitte l'application sur pression de la touche Home
         if page == Page::Main && ui.take(Key::Back) {
@@ -97,12 +95,12 @@ fn main() -> u32 {
         let led_on = exam_active && ((now_ms / 400) % 2 == 0);
 
         let title = match page {
-            Page::Main => s.title,
-            Page::Precision => s.precision_title,
-            Page::Time => s.set_time,
-            Page::Exam => s.exam_mode,
-            Page::About => s.about,
-            Page::Contributors => s.contributors,
+            Page::Main => s.t("settings.title"),
+            Page::Precision => s.t("settings.precision_title"),
+            Page::Time => s.t("settings.set_time"),
+            Page::Exam => s.t("settings.exam_mode"),
+            Page::About => s.t("settings.about"),
+            Page::Contributors => s.t("settings.contributors"),
         };
         ui.status_bar(title);
 
@@ -111,348 +109,271 @@ fn main() -> u32 {
         let accent = ui.theme.accent;
         let danger = 0xF800u16;
 
-        ui.column().scroll().grow(1).padding(10, 6).gap(6).show(|ui| {
-            match page {
-                Page::Main => {
-                    // 1. Unité d'angle
-                    let angle_opts = [
-                        s.radians,
-                                                                s.degrees,
-                                                                s.gradians,
-                    ];
-                    let angle_idx = (read_u32(setting::ANGLE_UNIT, 0) as usize) % angle_opts.len();
-                    if ui
-                        .list_row(
-                            Icon::CircleDashed,
-                            s.angle_unit,
-                                  angle_opts[angle_idx],
-                        )
-                        .clicked
+        ui.column()
+            .scroll()
+            .grow(1)
+            .padding(10, 6)
+            .gap(6)
+            .show(|ui| {
+                match page {
+                    Page::Main => {
+                        choice(
+                            ui,
+                            setting::ANGLE_UNIT,
+                            s.t("settings.angle_unit"),
+                            &[
+                                s.t("settings.radians"),
+                                s.t("settings.degrees"),
+                                s.t("settings.gradians"),
+                            ],
+                        );
+
+                        choice(
+                            ui,
+                            setting::DISPLAY_MODE,
+                            s.t("settings.result_format"),
+                            &[
+                                s.t("settings.decimal"),
+                                s.t("settings.scientific"),
+                                s.t("settings.engineering"),
+                            ],
+                        );
+
+                        // 3. Chiffres significatifs (1..=14)
+                        let prec_val = format!("{}", get_precision());
+                        if ui
+                            .list_row(Icon::CircleDashed, s.t("settings.precision"), &prec_val)
+                            .clicked
                         {
-                            let next = (angle_idx + 1) % angle_opts.len();
-                            let _ = librecalc_abi::set_setting(setting::ANGLE_UNIT, next as u32);
+                            precision_input = get_precision().to_string();
+                            precision_error = false;
+                            page = Page::Precision;
                         }
 
-                        // 2. Format de résultat
-                        let fmt_opts = [
-                            s.decimal,
-                                                                s.scientific,
-                                                                s.engineering,
-                        ];
-                        let fmt_idx = (read_u32(setting::DISPLAY_MODE, 0) as usize) % fmt_opts.len();
+                        choice(
+                            ui,
+                            setting::INPUT_FORMAT,
+                            s.t("settings.input_format"),
+                            &[s.t("settings.natural"), s.t("settings.linear")],
+                        );
+
+                        choice(
+                            ui,
+                            setting::COMPLEX_FORMAT,
+                            s.t("settings.complex_format"),
+                            &[
+                                s.t("settings.real"),
+                                s.t("settings.cartesian"),
+                                s.t("settings.polar"),
+                            ],
+                        );
+
+                        // 6. Thème clair / sombre
+                        let light = librecalc_abi::setting(setting::THEME) == Ok(1);
+                        ui.toggle(s.t("settings.light_theme"), light)
+                            .on_change(|light| {
+                                let _ = librecalc_abi::set_setting(setting::THEME, light.into());
+                            });
+
+                        // 7. Luminosité (Slider)
+                        let bright = get_brightness();
+                        ui.slider(s.t("settings.brightness"), bright, 15)
+                            .on_change(|new_val| {
+                                let clamped = new_val.clamp(1, 15) as u32;
+                                let _ = librecalc_abi::set_setting(setting::BRIGHTNESS, clamped);
+                            });
+
+                        choice(
+                            ui,
+                            setting::PYTHON_FONT,
+                            s.t("settings.python_font"),
+                            &[s.t("settings.large"), s.t("settings.small")],
+                        );
+
+                        // 9. Langue
                         if ui
                             .list_row(
                                 Icon::CircleDashed,
-                                s.result_format,
-                                      fmt_opts[fmt_idx],
+                                s.t("settings.language"),
+                                lang.native_name(),
                             )
                             .clicked
-                            {
-                                let next = (fmt_idx + 1) % fmt_opts.len();
-                                let _ = librecalc_abi::set_setting(setting::DISPLAY_MODE, next as u32);
-                            }
+                        {
+                            let _ = lang.next().save();
+                        }
 
-                            // 3. Chiffres significatifs (1..=14)
-                            let prec_val = format!("{}", get_precision());
-                            if ui
-                                .list_row(
-                                    Icon::CircleDashed,
-                                    s.precision,
-                                          &prec_val,
-                                )
-                                .clicked
-                                {
-                                    precision_input = get_precision().to_string();
-                                    precision_error = false;
-                                    page = Page::Precision;
-                                }
+                        // Heure (RTC)
+                        let raw_time = librecalc_abi::get_time().unwrap_or(0);
+                        let cur_h = (raw_time >> 16) & 0xFF;
+                        let cur_m = (raw_time >> 8) & 0xFF;
+                        let time_str = format!("{:02}:{:02}", cur_h, cur_m);
+                        if ui
+                            .list_row(Icon::CircleDashed, s.t("settings.time"), &time_str)
+                            .clicked
+                        {
+                            page = Page::Time;
+                        }
 
-                                // 4. Format d'écriture
-                                let input_opts = [
-                                    s.natural,
-                                                                s.linear,
-                                ];
-                                let input_idx =
-                                (read_u32(setting::INPUT_FORMAT, 0) as usize) % input_opts.len();
-                                if ui
-                                    .list_row(
-                                        Icon::CircleDashed,
-                                        s.input_format,
-                                              input_opts[input_idx],
-                                    )
-                                    .clicked
-                                    {
-                                        let next = (input_idx + 1) % input_opts.len();
-                                        let _ = librecalc_abi::set_setting(setting::INPUT_FORMAT, next as u32);
-                                    }
+                        // 10. Mode examen
+                        let exam_status = if exam_active {
+                            s.t("settings.exam_on")
+                        } else {
+                            s.t("settings.exam_off")
+                        };
+                        if ui
+                            .list_row(Icon::CircleDashed, s.t("settings.exam_mode"), exam_status)
+                            .clicked
+                        {
+                            page = Page::Exam;
+                        }
 
-                                    // 5. Forme complexe
-                                    let cplx_opts = [
-                                        s.real,
-                                                                s.cartesian,
-                                                                s.polar,
-                                    ];
-                                    let cplx_idx =
-                                    (read_u32(setting::COMPLEX_FORMAT, 0) as usize) % cplx_opts.len();
-                                    if ui
-                                        .list_row(
-                                            Icon::CircleDashed,
-                                            s.complex_format,
-                                                  cplx_opts[cplx_idx],
-                                        )
-                                        .clicked
-                                        {
-                                            let next = (cplx_idx + 1) % cplx_opts.len();
-                                            let _ = librecalc_abi::set_setting(setting::COMPLEX_FORMAT, next as u32);
-                                        }
+                        // 11. À propos
+                        if ui
+                            .list_row(Icon::CircleDashed, s.t("settings.about"), "LibreCalc")
+                            .clicked
+                        {
+                            page = Page::About;
+                        }
 
-                                        // 6. Thème clair / sombre
-                                        let light = librecalc_abi::setting(setting::THEME) == Ok(1);
-                                        ui.toggle(s.light_theme, light)
-                                        .on_change(|light| {
-                                            let _ = librecalc_abi::set_setting(setting::THEME, light.into());
-                                        });
-
-                                        // 7. Luminosité (Slider)
-                                        let bright = get_brightness();
-                                        ui.slider(s.brightness, bright, 15)
-                                        .on_change(|new_val| {
-                                            let clamped = new_val.clamp(1, 15) as u32;
-                                            let _ = librecalc_abi::set_setting(setting::BRIGHTNESS, clamped);
-                                        });
-
-                                        // 8. Police Python
-                                        let py_opts = [s.large, s.small];
-                                        let py_idx = (read_u32(setting::PYTHON_FONT, 0) as usize) % py_opts.len();
-                                        if ui
-                                            .list_row(
-                                                Icon::CircleDashed,
-                                                s.python_font,
-                                                      py_opts[py_idx],
-                                            )
-                                            .clicked
-                                            {
-                                                let next = (py_idx + 1) % py_opts.len();
-                                                let _ = librecalc_abi::set_setting(setting::PYTHON_FONT, next as u32);
-                                            }
-
-                                            // 9. Langue
-                                            if ui
-                                                .list_row(Icon::CircleDashed, s.language, lang.native_name())
-                                                .clicked
-                                            {
-                                                let _ = lang.next().save();
-                                            }
-
-                                                // Heure (RTC)
-                                                let raw_time = librecalc_abi::get_time().unwrap_or(0);
-                                                let cur_h = (raw_time >> 16) & 0xFF;
-                                                let cur_m = (raw_time >> 8) & 0xFF;
-                                                let time_str = format!("{:02}:{:02}", cur_h, cur_m);
-                                                if ui
-                                                    .list_row(
-                                                        Icon::CircleDashed,
-                                                        s.time,
-                                                              &time_str,
-                                                    )
-                                                    .clicked
-                                                    {
-                                                        page = Page::Time;
-                                                    }
-
-                                                // 10. Mode examen
-                                                let exam_status = if exam_active {
-                                                    s.exam_on
-                                                } else {
-                                                    s.exam_off
-                                                };
-                                                if ui
-                                                    .list_row(
-                                                        Icon::CircleDashed,
-                                                        s.exam_mode,
-                                                              exam_status,
-                                                    )
-                                                    .clicked
-                                                    {
-                                                        page = Page::Exam;
-                                                    }
-
-                                                    // 11. À propos
-                                                        if ui
-                                                            .list_row(
-                                                                Icon::CircleDashed,
-                                                                s.about,
-                                                                      "LibreCalc",
-                                                            )
-                                                            .clicked
-                                                            {
-                                                                page = Page::About;
-                                                            }
-
-                                                            if ui
-                                                                .button(s.power_off)
-                                                                .clicked
-                                                            {
-                                                                let _ = librecalc_abi::power_off();
-                                                            }
-                }
-
-                Page::Precision => {
-                    ui.text(s.precision_prompt)
-                    .font(Font::Body);
-
-                    ui.text_field("1..14", &precision_input)
-                    .on_change(|new_text| {
-                        precision_input = new_text;
-                        precision_error = false;
-                    });
-
-                    if precision_error {
-                        ui.text(s.precision_invalid)
-                        .font(Font::Small)
-                        .color(danger);
-                    }
-
-                    if ui.button(s.confirm).clicked {
-                        match parse_precision_safe(&precision_input) {
-                            Some(valid) => {
-                                let _ =
-                                librecalc_abi::set_setting(setting::PRECISION, valid);
-                                page = Page::Main;
-                            }
-                            None => {
-                                precision_error = true;
-                            }
+                        if ui.button(s.t("settings.power_off")).clicked {
+                            let _ = librecalc_abi::power_off();
                         }
                     }
 
-                    if ui.button(s.cancel).clicked {
-                        precision_error = false;
-                        page = Page::Main;
+                    Page::Precision => {
+                        ui.text(s.t("settings.precision_prompt")).font(Font::Body);
+
+                        ui.text_field("1..14", &precision_input)
+                            .on_change(|new_text| {
+                                precision_input = new_text;
+                                precision_error = false;
+                            });
+
+                        if precision_error {
+                            ui.text(s.t("settings.precision_invalid"))
+                                .font(Font::Small)
+                                .color(danger);
+                        }
+
+                        if ui.button(s.t("settings.confirm")).clicked {
+                            match precision_input
+                                .trim()
+                                .parse::<i32>()
+                                .ok()
+                                .filter(|value| (1..=14).contains(value))
+                            {
+                                Some(valid) => {
+                                    let _ = librecalc_abi::set_setting(
+                                        setting::PRECISION,
+                                        valid as u32,
+                                    );
+                                    page = Page::Main;
+                                }
+                                None => {
+                                    precision_error = true;
+                                }
+                            }
+                        }
+
+                        if ui.button(s.t("settings.cancel")).clicked {
+                            precision_error = false;
+                            page = Page::Main;
+                        }
                     }
-                }
 
+                    Page::Time => {
+                        let raw_time = librecalc_abi::get_time().unwrap_or(0);
+                        let h = (raw_time >> 16) & 0xFF;
+                        let m = (raw_time >> 8) & 0xFF;
+                        let sec = raw_time & 0xFF;
+                        let full_time = format!("{:02}:{:02}:{:02}", h, m, sec);
 
-                Page::Time => {
-                    let raw_time = librecalc_abi::get_time().unwrap_or(0);
-                    let h = (raw_time >> 16) & 0xFF;
-                    let m = (raw_time >> 8) & 0xFF;
-                    let sec = raw_time & 0xFF;
-                    let full_time = format!("{:02}:{:02}:{:02}", h, m, sec);
+                        // Carte d'affichage de l'heure actuelle
+                        ui.row()
+                            .background(surface)
+                            .radius(10)
+                            .padding(12, 8)
+                            .align(Align::Center)
+                            .show(|ui| {
+                                ui.text(s.t("settings.current_time"))
+                                    .font(Font::BodyStrong)
+                                    .grow(1);
+                                ui.text(&full_time).font(Font::BodyStrong).color(accent);
+                            });
 
-                    // Carte d'affichage de l'heure actuelle
-                    ui.row()
-                    .background(surface)
-                    .radius(10)
-                    .padding(12, 8)
-                    .align(Align::Center)
-                    .show(|ui| {
-                        ui.text(s.current_time)
-                        .font(Font::BodyStrong)
-                        .grow(1);
-                        ui.text(&full_time).font(Font::BodyStrong).color(accent);
-                    });
+                        for buttons in [
+                            [("- 1 h", (h + 23) % 24, m), ("+ 1 h", (h + 1) % 24, m)],
+                            [
+                                ("- 10 min", h, (m + 50) % 60),
+                                ("+ 10 min", h, (m + 10) % 60),
+                            ],
+                            [("- 1 min", h, (m + 59) % 60), ("+ 1 min", h, (m + 1) % 60)],
+                        ] {
+                            ui.row().gap(6).show(|ui| {
+                                for (label, hours, minutes) in buttons {
+                                    ui.column().grow(1).show(|ui| {
+                                        if ui.button(label).clicked {
+                                            let _ = librecalc_abi::set_time(hours, minutes, 0);
+                                        }
+                                    });
+                                }
+                            });
+                        }
 
-                    // Ligne 1 : Heures (-1h / +1h)
-                    ui.row().gap(6).show(|ui| {
-                        ui.column().grow(1).show(|ui| {
-                            if ui.button("- 1 h").clicked {
-                                let _ = librecalc_abi::set_time((h + 23) % 24, m, 0);
-                            }
-                        });
-                        ui.column().grow(1).show(|ui| {
-                            if ui.button("+ 1 h").clicked {
-                                let _ = librecalc_abi::set_time((h + 1) % 24, m, 0);
-                            }
-                        });
-                    });
-
-                    // Ligne 2 : Dizaines de minutes (-10 min / +10 min)
-                    ui.row().gap(6).show(|ui| {
-                        ui.column().grow(1).show(|ui| {
-                            if ui.button("- 10 min").clicked {
-                                let _ = librecalc_abi::set_time(h, (m + 50) % 60, 0);
-                            }
-                        });
-                        ui.column().grow(1).show(|ui| {
-                            if ui.button("+ 10 min").clicked {
-                                let _ = librecalc_abi::set_time(h, (m + 10) % 60, 0);
-                            }
-                        });
-                    });
-
-                    // Ligne 3 : Minutes (-1 min / +1 min)
-                    ui.row().gap(6).show(|ui| {
-                        ui.column().grow(1).show(|ui| {
-                            if ui.button("- 1 min").clicked {
-                                let _ = librecalc_abi::set_time(h, (m + 59) % 60, 0);
-                            }
-                        });
-                        ui.column().grow(1).show(|ui| {
-                            if ui.button("+ 1 min").clicked {
-                                let _ = librecalc_abi::set_time(h, (m + 1) % 60, 0);
-                            }
-                        });
-                    });
-
-                    if ui.button(s.back).clicked {
-                        page = Page::Main;
+                        if ui.button(s.t("settings.back")).clicked {
+                            page = Page::Main;
+                        }
                     }
-                }
 
-                Page::Exam => {
-                    ui.row()
-                    .background(surface)
-                    .radius(10)
-                    .padding(10, 8)
-                    .gap(10)
-                    .align(Align::Center)
-                    .show(|ui| {
-                        ui.column()
-                        .width(14)
-                        .height(14)
-                        .radius(7)
-                        .background(if led_on { danger } else { secondary })
-                        .show(|_| {});
+                    Page::Exam => {
+                        ui.row()
+                            .background(surface)
+                            .radius(10)
+                            .padding(10, 8)
+                            .gap(10)
+                            .align(Align::Center)
+                            .show(|ui| {
+                                ui.column()
+                                    .width(14)
+                                    .height(14)
+                                    .radius(7)
+                                    .background(if led_on { danger } else { secondary })
+                                    .show(|_| {});
+                                ui.text(if exam_active {
+                                    s.t("settings.exam_led_on")
+                                } else {
+                                    s.t("settings.exam_led_off")
+                                })
+                                .font(Font::BodyStrong)
+                                .grow(1);
+                            });
+
                         ui.text(if exam_active {
-                            s.exam_led_on
+                            s.t("settings.exam_leave_hint")
                         } else {
-                            s.exam_led_off
+                            s.t("settings.exam_enter_hint")
                         })
-                        .font(Font::BodyStrong)
-                        .grow(1);
-                    });
+                        .font(Font::Small)
+                        .color(secondary);
 
-                    ui.text(if exam_active {
-                        s.exam_leave_hint
-                    } else {
-                        s.exam_enter_hint
-                    })
-                    .font(Font::Small)
-                    .color(secondary);
+                        if !exam_active && ui.button(s.t("settings.enable_exam")).clicked {
+                            confirm_exam = true;
+                        }
 
-                    if !exam_active
-                        && ui
-                            .button(s.enable_exam)
+                        if ui.button(s.t("settings.back")).clicked {
+                            page = Page::Main;
+                        }
+                    }
+
+                    Page::About => {
+                        // Bouton Contributors
+                        if ui
+                            .list_row(
+                                Icon::CircleDashed,
+                                s.t("settings.contributors"),
+                                &format!("{}", CONTRIBUTORS.len()),
+                            )
                             .clicked
-                    {
-                        confirm_exam = true;
-                    }
-
-                    if ui.button(s.back).clicked {
-                        page = Page::Main;
-                    }
-                }
-
-                Page::About => {
-                    // Bouton Contributors
-                    if ui
-                        .list_row(
-                            Icon::CircleDashed,
-                            s.contributors,
-                                  &format!("{}", CONTRIBUTORS.len()),
-                        )
-                        .clicked
                         {
                             page = Page::Contributors;
                         }
@@ -476,71 +397,65 @@ fn main() -> u32 {
 
                         let rows = [
                             ("LibreCalc OS", os_ver),
-                                                                ("ABI", abi_ver),
-                                                                (s.hardware, "NumWorks N0120"),
-                                                                (s.battery, &bat_str),
-                                                                (s.uptime, &uptime_str),
+                            ("ABI", abi_ver),
+                            (s.t("settings.hardware"), "NumWorks N0120"),
+                            (s.t("settings.battery"), &bat_str),
+                            (s.t("settings.uptime"), &uptime_str),
                         ];
 
                         for (k, v) in rows {
                             ui.row()
-                            .background(surface)
-                            .radius(8)
-                            .padding(10, 6)
-                            .align(Align::Center)
-                            .show(|ui| {
-                                ui.text(k).font(Font::BodyStrong).grow(1);
-                                ui.text(v).font(Font::Body).color(accent);
-                            });
+                                .background(surface)
+                                .radius(8)
+                                .padding(10, 6)
+                                .align(Align::Center)
+                                .show(|ui| {
+                                    ui.text(k).font(Font::BodyStrong).grow(1);
+                                    ui.text(v).font(Font::Body).color(accent);
+                                });
                         }
 
-                        if ui.button(s.back).clicked {
+                        if ui.button(s.t("settings.back")).clicked {
                             page = Page::Main;
                         }
-                }
-
-                Page::Contributors => {
-                    for contrib in CONTRIBUTORS {
-                        ui.row()
-                        .background(surface)
-                        .radius(10)
-                        .padding(10, 8)
-                        .gap(10)
-                        .align(Align::Center)
-                        .show(|ui| {
-                            ui.image(contrib.avatar, 32, 32).radius(16);
-                            ui.column().grow(1).gap(2).show(|ui| {
-                                ui.text(contrib.github)
-                                .font(Font::BodyStrong)
-                                .color(accent);
-                                ui.text(contrib.role)
-                                .font(Font::Small)
-                                .color(secondary);
-                            });
-                        });
                     }
 
-                    if ui.button(s.back).clicked {
-                        page = Page::About;
-                    }
-                }
-            }
-        });
+                    Page::Contributors => {
+                        for contrib in CONTRIBUTORS {
+                            ui.row()
+                                .background(surface)
+                                .radius(10)
+                                .padding(10, 8)
+                                .gap(10)
+                                .align(Align::Center)
+                                .show(|ui| {
+                                    ui.image(contrib.avatar, 32, 32).radius(16);
+                                    ui.column().grow(1).gap(2).show(|ui| {
+                                        ui.text(contrib.github)
+                                            .font(Font::BodyStrong)
+                                            .color(accent);
+                                        ui.text(contrib.role).font(Font::Small).color(secondary);
+                                    });
+                                });
+                        }
 
-        if confirm_exam {
-            let message = s.exam_confirm_message;
-            let buttons = [s.cancel, s.enable];
-            ui.dialog(
-                s.exam_confirm_title,
-                message,
-                &buttons,
-            )
-            .on_change(|picked| {
-                confirm_exam = false;
-                if picked == 1 {
-                    let _ = librecalc_abi::enter_exam();
+                        if ui.button(s.t("settings.back")).clicked {
+                            page = Page::About;
+                        }
+                    }
                 }
             });
+
+        if confirm_exam {
+            let message = s.t("settings.exam_confirm_message");
+            let buttons = [s.t("settings.cancel"), s.t("settings.enable")];
+            ui.dialog(s.t("settings.exam_confirm_title"), message, &buttons)
+                .on_change(|picked| {
+                    confirm_exam = false;
+                    if picked == 1 {
+                        let _ = librecalc_abi::enter_exam();
+                    }
+                });
         }
     })
 }

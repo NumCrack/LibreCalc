@@ -3,6 +3,7 @@
 #![no_std]
 
 pub use graphite_ui::*;
+extern crate librecalc_i18n;
 
 struct NoAllocator;
 

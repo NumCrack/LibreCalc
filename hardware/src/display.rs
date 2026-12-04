@@ -111,18 +111,38 @@ const GAMMA: [[u8; 14]; 7] = [
     ],
 ];
 
-/// Draws RGB565 `pixels`, row by row, into a rectangle; whatever falls off-screen is skipped.
-pub fn push_rect(x: u16, y: u16, width: u16, height: u16, pixels: impl IntoIterator<Item = u16>) {
-    let area = Rectangle::new(
-        Point::new(x.into(), y.into()),
-        Size::new(width.into(), height.into()),
-    );
-    let colors = pixels.into_iter().map(|pixel| RawU16::new(pixel).into());
-    let _ = Display.fill_contiguous(&area, colors);
+/// A rectangle of screen pixels. The UI kit lays out with it, so it can reach off-screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rect {
+    pub x: i16,
+    pub y: i16,
+    pub width: i16,
+    pub height: i16,
 }
 
-pub fn fill_rect(x: u16, y: u16, width: u16, height: u16, color: u16) {
-    push_rect(x, y, width, height, core::iter::repeat(color));
+/// Draws RGB565 `pixels`, row by row, into `rect`. False if `rect` isn't all on the screen or
+/// `pixels` doesn't fill it exactly.
+pub fn push_rect(rect: Rect, pixels: impl ExactSizeIterator<Item = u16>) -> bool {
+    let fits = |start: i16, length: i16, screen: u32| {
+        start >= 0 && length >= 0 && (i32::from(start) + i32::from(length)) as u32 <= screen
+    };
+    let screen = DISPLAY_AREA.size;
+    let size = Size::new(rect.width as u32, rect.height as u32);
+    if !fits(rect.x, rect.width, screen.width)
+        || !fits(rect.y, rect.height, screen.height)
+        || (size.width * size.height) as usize != pixels.len()
+    {
+        return false;
+    }
+    let area = Rectangle::new(Point::new(rect.x.into(), rect.y.into()), size);
+    let _ = Display.fill_contiguous(&area, pixels.map(|pixel| RawU16::new(pixel).into()));
+    true
+}
+
+/// Fills `rect` with `color`. False if `rect` isn't all on the screen.
+pub fn fill_rect(rect: Rect, color: u16) -> bool {
+    let pixels = rect.width.max(0) as usize * rect.height.max(0) as usize;
+    push_rect(rect, core::iter::repeat_n(color, pixels))
 }
 
 /// Waits up to 50 ms for the panel to start a refresh, signalled by its tearing-effect line (PB1)

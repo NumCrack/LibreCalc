@@ -74,50 +74,28 @@ impl AppHeader {
         unsafe { ((self.address() + self.icon) as *const u32).read_unaligned() }
     }
 
-    /// The app's first name: in French for apps built with one name per language.
     pub fn name(&self) -> &str {
-        self.names().next().unwrap_or("?")
-    }
-
-    /// The app's name in `lang`, or its first name if it has none for it.
-    pub fn name_in(&self, lang: crate::Lang) -> &str {
-        self.names()
-            .nth(lang.index())
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| self.name())
-    }
-
-    /// The names in [`crate::Lang`] order: `app!` stores them one after the other, each ended
-    /// by a NUL and the list by an empty one.
-    fn names(&self) -> impl Iterator<Item = &str> {
-        let start = (self.address() + self.name) as *const u8;
-        let bytes = unsafe { core::slice::from_raw_parts(start, (self.size - self.name) as usize) };
-        // An app built before translated names has a single NUL: only its first name counts.
+        let bytes = unsafe {
+            core::slice::from_raw_parts(
+                (self.address() + self.name) as *const u8,
+                (self.size - self.name) as usize,
+            )
+        };
         let end = bytes
-            .windows(2)
-            .position(|pair| pair == [0, 0])
-            .or_else(|| bytes.iter().position(|&byte| byte == 0))
-            .map_or(bytes.len(), |end| end + 1);
-        bytes[..end]
-            .split(|&byte| byte == 0)
-            .take_while(|name| !name.is_empty())
-            .map(|name| core::str::from_utf8(name).unwrap_or("?"))
+            .iter()
+            .position(|&byte| byte == 0)
+            .unwrap_or(bytes.len());
+        core::str::from_utf8(&bytes[..end]).unwrap_or("?")
     }
 }
 
 #[macro_export]
 macro_rules! app {
-    // The same name in every language.
     ($name:literal, $main:path, $icon:expr $(, $flag:ident)*) => {
-        $crate::app!(concat!($name, "\0\0"), $main, $icon $(, $flag)*);
-    };
-    // One name per `Lang`, each ended by a NUL, and the list by another: the `APP_NAMES` that
-    // tools/i18n.rs makes from the `app_name`s in languages/*.json.
-    ($names:expr, $main:path, $icon:expr $(, $flag:ident)*) => {
         #[allow(non_upper_case_globals)]
         #[unsafe(no_mangle)]
         #[unsafe(link_section = ".rodata.app_name")]
-        static __app_name: [u8; $names.len()] = *$names.as_bytes().first_chunk().unwrap();
+        static __app_name: [u8; concat!($name, "\0").len()] = *concat!($name, "\0").as_bytes().first_chunk().unwrap();
 
         #[allow(non_upper_case_globals)]
         #[unsafe(no_mangle)]

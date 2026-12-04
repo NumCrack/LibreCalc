@@ -4,9 +4,8 @@
 extern crate alloc;
 
 use alloc::string::String;
-use librecalc_abi::{CHARACTERS, Rect};
+use n0120_hardware::Rect;
 
-mod strings;
 mod ui;
 mod widgets;
 pub use ui::{Align, Response, Theme, Ui, run};
@@ -17,39 +16,33 @@ pub const fn app_icon(icon: Icon, color: u16) -> u32 {
     icon as u32 | (color as u32) << 16
 }
 
-const TABLE: *const Table = librecalc_abi::LIBRARY as *const Table;
-
 macro_rules! library {
-    ($($(#[$attr:meta])* fn $name:ident($($arg:ident: $ty:ty),*) $(-> $ret:ty)? $body:block)*) => {
-        #[repr(C)]
-        pub struct Table {
-            $(pub $name: fn($($ty),*) $(-> $ret)?,)*
-        }
-
-        #[unsafe(no_mangle)]
-        #[unsafe(link_section = ".graphite_ui_table")]
-        static GRAPHITE_UI_TABLE: Table = Table {
-            $($name: {
-                fn $name($($arg: $ty),*) $(-> $ret)? $body
-                $name
-            },)*
-        };
-
+    ($(fn $name:ident($($arg:ident: $ty:ty),*) $(-> $ret:ty)? $body:block)*) => {
         $(
-            $(#[$attr])*
+            #[cfg(any(not(target_os = "none"), feature = "shared-library"))]
+            #[cfg_attr(target_os = "none", unsafe(export_name = concat!("librecalc_ui_", stringify!($name))))]
+            pub extern "Rust" fn $name($($arg: $ty),*) $(-> $ret)? $body
+
+            #[cfg(all(target_os = "none", not(feature = "shared-library")))]
             pub fn $name($($arg: $ty),*) $(-> $ret)? {
-                unsafe { ((*TABLE).$name)($($arg),*) }
+                unsafe extern "Rust" {
+                    #[link_name = concat!("librecalc_ui_", stringify!($name))]
+                    fn shared($($arg: $ty),*) $(-> $ret)?;
+                }
+                unsafe { shared($($arg),*) }
             }
         )*
     };
 }
 
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 struct Canvas<'a> {
     area: Rect,
     clip: Rect,
     pixels: &'a mut [u16],
 }
 
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 impl Canvas<'_> {
     fn blend(&mut self, x: i32, y: i32, color: u16, alpha: u32) {
         let inside = |value: i32, start: i16, length: i16| {
@@ -68,20 +61,38 @@ impl Canvas<'_> {
         let Some(pixel) = self.pixels.get_mut(index as usize) else {
             return;
         };
-        let channel = |shift: u32, mask: u32| {
-            let (under, over) = (
-                u32::from(*pixel) >> shift & mask,
-                u32::from(color) >> shift & mask,
-            );
-            ((over * alpha + under * (255 - alpha) + 127) / 255) << shift
+        *pixel = mix(*pixel, color, alpha);
+    }
+
+    /// `blend` for every `x` in `start..end` on row `y`, clipping once for the whole run.
+    fn span(&mut self, y: i32, start: i32, end: i32, color: u16, alpha: u32) {
+        let (area, clip) = (self.area, self.clip);
+        let (x, width) = (i32::from(area.x), i32::from(area.width));
+        let start = start.max(x).max(clip.x.into());
+        let end = end.min(x + width).min(i32::from(clip.x) + i32::from(clip.width));
+        let inside = |value: i32, start: i16, length: i16| {
+            (i32::from(start)..i32::from(start) + i32::from(length)).contains(&value)
         };
-        *pixel = (channel(11, 31) | channel(5, 63) | channel(0, 31)) as u16;
+        if alpha == 0 || start >= end || !inside(y, area.y, area.height) || !inside(y, clip.y, clip.height) {
+            return;
+        }
+        let row = (y - i32::from(area.y)) * width - x;
+        let Some(pixels) = self.pixels.get_mut((row + start) as usize..(row + end) as usize) else {
+            return;
+        };
+        if alpha == 255 {
+            pixels.fill(color);
+        } else {
+            pixels.iter_mut().for_each(|pixel| *pixel = mix(*pixel, color, alpha));
+        }
     }
 
     fn glyph(&mut self, font: &FontData, glyph: &Glyph, x: i32, y: i32, color: u16) -> i32 {
         let (width, bits) = (u32::from(glyph.width), &font.bits[glyph.start as usize..]);
         let (left, top) = (x + i32::from(glyph.left), y + i32::from(glyph.top));
-        for index in 0..width * u32::from(glyph.height) {
+        // Only the rows inside the area: a strip is thinner than most glyphs.
+        let row = |y: i16| (i32::from(y) - top).clamp(0, glyph.height.into()) as u32;
+        for index in row(self.area.y) * width..row(self.area.y + self.area.height) * width {
             let nibble = bits[index as usize / 2] >> (index % 2 * 4) & 15;
             let (column, row) = ((index % width) as i32, (index / width) as i32);
             self.blend(left + column, top + row, color, u32::from(nibble) * 17);
@@ -90,6 +101,29 @@ impl Canvas<'_> {
     }
 }
 
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
+fn mix(under: u16, over: u16, alpha: u32) -> u16 {
+    let channel = |shift: u32, mask: u32| {
+        let (under, over) = (u32::from(under) >> shift & mask, u32::from(over) >> shift & mask);
+        ((over * alpha + under * (255 - alpha) + 127) / 255) << shift
+    };
+    (channel(11, 31) | channel(5, 63) | channel(0, 31)) as u16
+}
+
+/// The columns of row `y` where `coverage` is 16: all of a middle row, between the corners of a
+/// corner row. Empty ranges start at the left edge.
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
+fn solid(rect: Rect, radius: u16, y: i32) -> core::ops::Range<i32> {
+    let (r, left, top) = (i32::from(radius), i32::from(rect.x), i32::from(rect.y));
+    let (right, bottom) = (left + i32::from(rect.width), top + i32::from(rect.height));
+    let inset = if y < top + r || y >= bottom - r { r } else { 0 };
+    if y < top || y >= bottom || left + inset >= right - inset {
+        return left..left;
+    }
+    left + inset..right - inset
+}
+
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 fn coverage(rect: Rect, radius: u16, x: i32, y: i32) -> u32 {
     let r = i32::from(radius);
     let (left, top) = (i32::from(rect.x), i32::from(rect.y));
@@ -120,6 +154,7 @@ fn coverage(rect: Rect, radius: u16, x: i32, y: i32) -> u32 {
         .count() as u32
 }
 
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 struct Glyph {
     width: u8,
     height: u8,
@@ -129,17 +164,21 @@ struct Glyph {
     start: u32,
 }
 
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 struct FontData {
     line_height: u8,
     glyphs: &'static [Glyph],
     bits: &'static [u8],
 }
 
+#[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 fn glyph(font: &FontData, character: char) -> &Glyph {
     let index = EXTRA
         .chars()
         .position(|extra| extra == character)
-        .map_or((character as usize).wrapping_sub(0x20), |position| 0xE0 + position);
+        .map_or((character as usize).wrapping_sub(0x20), |position| {
+            0xE0 + position
+        });
     font.glyphs
         .get(index)
         .unwrap_or(&font.glyphs['?' as usize - 0x20])
@@ -173,7 +212,7 @@ library! {
         let mut canvas = Canvas { area, clip: Rect::default(), pixels };
         let (top, bottom) = (area.y, area.y + area.height);
         for &Command { rect, clip, color, ref shape } in commands {
-            if rect.y >= bottom || rect.y + rect.height <= top {
+            if rect.y - 2 >= bottom || rect.y + rect.height + 2 <= top {
                 continue;
             }
             canvas.clip = clip;
@@ -183,9 +222,20 @@ library! {
                         Shape::Outline { .. } => Rect { x: rect.x + 1, y: rect.y + 1, width: rect.width - 2, height: rect.height - 2 },
                         _ => Rect::default(),
                     };
+                    let (left, right) = (i32::from(rect.x), i32::from(rect.x) + i32::from(rect.width));
                     for y in rect.y.max(top)..(rect.y + rect.height).min(bottom) {
-                        for x in rect.x..rect.x + rect.width {
-                            let (x, y) = (i32::from(x), i32::from(y));
+                        let y = i32::from(y);
+                        // Coverage is 16 across the middle run: a fill writes it in one go, an
+                        // outline's hole cancels it out. Only the edges need the per-pixel path.
+                        let middle = match shape {
+                            Shape::Outline { .. } => solid(hole, radius.saturating_sub(1), y),
+                            _ => {
+                                let middle = solid(rect, radius, y);
+                                canvas.span(y, middle.start, middle.end, color, alpha.into());
+                                middle
+                            }
+                        };
+                        for x in (left..middle.start).chain(middle.end.max(middle.start)..right) {
                             let cover = coverage(rect, radius, x, y).saturating_sub(coverage(hole, radius.saturating_sub(1), x, y));
                             canvas.blend(x, y, color, u32::from(alpha) * cover / 16);
                         }
@@ -223,14 +273,7 @@ library! {
     }
 
     fn character(key: u8, shift: bool, alpha: bool) -> Option<char> {
-        let typed = CHARACTERS.get(usize::from(key))?;
-        let typed = match (shift, alpha) {
-            (true, true) => typed[2].to_ascii_uppercase(),
-            (false, true) => typed[2],
-            (true, false) => typed[1],
-            (false, false) => typed[0],
-        };
-        (typed != 0).then_some(char::from(typed))
+        n0120_hardware::keyboard::character(key, shift, alpha)
     }
 }
 

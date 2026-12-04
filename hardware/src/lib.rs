@@ -9,7 +9,7 @@ mod console;
 mod crash;
 mod display;
 mod flash;
-mod keyboard;
+pub mod keyboard;
 mod led;
 mod mcu;
 mod rtc;
@@ -20,14 +20,16 @@ mod usb;
 pub use backlight::Backlight;
 pub use battery::{battery_is_charging, battery_percentage, battery_voltage, initialize_battery};
 pub use console::Console;
-pub use display::{Display, fill_rect, push_rect, wait_for_vblank};
+#[cfg(target_os = "none")]
+pub use crash::panic;
+pub use display::{Display, Rect, fill_rect, push_rect, wait_for_vblank};
 pub use flash::{
     INTERNAL_FLASH_END, INTERNAL_FLASH_START, TRAMPOLINE, Trampoline, erase_internal_flash,
     pcb_revision, program_internal_flash, restore_pcb_revision,
 };
+pub use keyboard::Key;
 pub use keyboard::{KEYBOARD_ROWS, initialize_keyboard, read_keyboard};
 pub use led::Led;
-pub use librecalc_abi::Key;
 pub use mcu::{
     AXI_SRAM, DTCM, EPSILON_CPU_MHZ, FAST_CPU_MHZ, ITCM, SRAM1_2, STOCK_CPU_MHZ, initialize_system,
     power_off, reset, standby, suspend,

@@ -5,8 +5,6 @@
 
 use std::{fmt::Write, fs};
 
-include!("../tools/i18n.rs");
-
 /// (name, weight, size in px). This order is `Font`'s.
 const FONTS: [(&str, &str, f32); 7] = [
     ("Small", "Medium", 11.0),
@@ -84,7 +82,8 @@ fn rasterize(path: &str, size: f32, characters: impl Iterator<Item = char>) -> S
 }
 
 fn main() {
-    generate_strings("ui");
+    let render = std::env::var("CARGO_CFG_TARGET_OS").unwrap() != "none"
+        || std::env::var_os("CARGO_FEATURE_SHARED_LIBRARY").is_some();
     let mut out = String::new();
     let names: Vec<&str> = FONTS.iter().map(|font| font.0).collect();
     writeln!(
@@ -93,20 +92,22 @@ fn main() {
         names.join(", ")
     )
     .unwrap();
-    // Printable ASCII and Latin-1 (the control codes in between come out empty), then EXTRA.
-    writeln!(out, "const EXTRA: &str = {EXTRA:?};").unwrap();
-    out += "static FONTS: [FontData; 7] = [\n";
-    for (_, weight, size) in FONTS {
-        let path = format!("assets/PlusJakartaSans-{weight}.ttf");
-        out += &rasterize(
-            &path,
-            size,
-            (0x20..=0xFF)
-                .map(|code| char::from_u32(code).unwrap())
-                .chain(EXTRA.chars()),
-        );
+    if render {
+        // Printable ASCII and Latin-1 (the control codes in between come out empty), then EXTRA.
+        writeln!(out, "const EXTRA: &str = {EXTRA:?};").unwrap();
+        out += "static FONTS: [FontData; 7] = [\n";
+        for (_, weight, size) in FONTS {
+            let path = format!("assets/PlusJakartaSans-{weight}.ttf");
+            out += &rasterize(
+                &path,
+                size,
+                (0x20..=0xFF)
+                    .map(|code| char::from_u32(code).unwrap())
+                    .chain(EXTRA.chars()),
+            );
+        }
+        out += "];\n";
     }
-    out += "];\n";
 
     let names: Vec<&str> = ICONS.iter().map(|icon| icon.0).collect();
     writeln!(
@@ -123,11 +124,13 @@ fn main() {
         names.join(", Icon::")
     )
     .unwrap();
-    out += "static ICONS: [FontData; 3] = [\n";
-    for size in ICON_SIZES {
-        out += &rasterize("assets/lucide.ttf", size, ICONS.iter().map(|icon| icon.1));
+    if render {
+        out += "static ICONS: [FontData; 3] = [\n";
+        for size in ICON_SIZES {
+            out += &rasterize("assets/lucide.ttf", size, ICONS.iter().map(|icon| icon.1));
+        }
+        out += "];\n";
     }
-    out += "];\n";
 
     fs::write(
         format!("{}/assets.rs", std::env::var("OUT_DIR").unwrap()),

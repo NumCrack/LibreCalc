@@ -516,7 +516,8 @@ version = "0.1.0"
 dependencies = [
  "fontdue",
  "librecalc-abi",
- "serde_json",
+ "librecalc-i18n",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -525,6 +526,7 @@ version = "0.1.0"
 dependencies = [
  "graphite-ui",
  "librecalc-abi",
+ "librecalc-i18n",
 ]
 
 [[package]]
@@ -676,6 +678,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 name = "librecalc-abi"
 version = "0.1.0"
 dependencies = [
+ "n0120-hardware",
  "rlsf",
 ]
 
@@ -698,11 +701,11 @@ name = "librecalc-calculation"
 version = "0.1.0"
 dependencies = [
  "graphite-ui",
- "heapless",
  "librecalc-abi",
  "librecalc-eigenmath",
+ "librecalc-i18n",
  "librecalc-math",
- "serde_json",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -711,7 +714,8 @@ version = "0.1.0"
 dependencies = [
  "graphite-ui",
  "librecalc-abi",
- "serde_json",
+ "librecalc-i18n",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -730,7 +734,8 @@ version = "0.1.0"
 dependencies = [
  "graphite-ui",
  "librecalc-abi",
- "serde_json",
+ "librecalc-i18n",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -739,6 +744,7 @@ version = "0.1.0"
 dependencies = [
  "graphite-ui",
  "librecalc-abi",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -746,6 +752,14 @@ name = "librecalc-home"
 version = "0.1.0"
 dependencies = [
  "graphite-ui",
+ "librecalc-abi",
+ "librecalc-i18n",
+]
+
+[[package]]
+name = "librecalc-i18n"
+version = "0.1.0"
+dependencies = [
  "librecalc-abi",
  "serde_json",
 ]
@@ -758,6 +772,7 @@ dependencies = [
  "cortex-m-rt",
  "embedded-graphics",
  "librecalc-abi",
+ "librecalc-i18n",
  "n0120-hardware",
  "stm32h7",
  "synopsys-usb-otg",
@@ -770,7 +785,6 @@ name = "librecalc-math"
 version = "0.1.0"
 dependencies = [
  "libm",
- "librecalc-abi",
 ]
 
 [[package]]
@@ -788,7 +802,8 @@ version = "0.1.0"
 dependencies = [
  "graphite-ui",
  "librecalc-abi",
- "serde_json",
+ "librecalc-i18n",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -797,7 +812,8 @@ version = "0.1.0"
 dependencies = [
  "graphite-ui",
  "librecalc-abi",
- "serde_json",
+ "librecalc-i18n",
+ "n0120-hardware",
 ]
 
 [[package]]
@@ -896,7 +912,6 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "embedded-graphics",
- "librecalc-abi",
  "stm32h7",
  "synopsys-usb-otg",
  "usb-device",

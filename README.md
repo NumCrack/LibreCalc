@@ -35,12 +35,24 @@ This creates:
 - `build/librecalc-bootloader-table.bin`
 - `build/librecalc-bootloader.dfu`, containing the bootloader and its matching Epsilon call table.
 - `build/librecalc-kernel.{elf,bin}`
-- `build/librecalc.dfu`, containing all three images.
+- `build/librecalc-firmware.bin`, with the kernel, shared Graphite UI and translations, and bundled apps packed in order.
+- `build/librecalc.dfu`, containing the bootloader, call table, and packed firmware, and `build/librecalc-ext.dfu`, containing only the packed firmware.
 
 Build only the bootloader with `make bootloader`, or builtin apps + the kernel with `make kernel`.
 
 Use `build/librecalc-bootloader.dfu` to update the bootloader and call table together
 while keeping the external firmware.
+
+To finish linking a custom `.lca`, use the `build/app.sym` from the installed
+firmware build. Pass the app's assigned flash address as `ADDRESS`. For the first
+custom app, use the address printed by `make kernel`.
+
+```sh
+make custom-app APP=example.lca ADDRESS=0x900d0000
+```
+
+Replace the example address with the assigned address. The command produces
+`build/custom-app.bin` for that address.
 
 ## Emulator and visual tests
 

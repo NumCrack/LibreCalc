@@ -4,5 +4,4 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-librecalc-abi = { path = "../kernel/abi" }
 libm = "0.2"

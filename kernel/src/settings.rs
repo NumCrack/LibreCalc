@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-use librecalc_abi::{Error, Lang, SETTINGS as LOG, setting};
+use librecalc_abi::{Error, SETTINGS as LOG, setting};
+use librecalc_i18n::Lang;
 use n0120_hardware::TRAMPOLINE;
 
 const LOG_SIZE: u32 = 0x1_0000;

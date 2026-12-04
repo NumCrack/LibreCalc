@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_std]
 
-extern crate alloc;
+use librecalc_i18n::Lang;
 
-mod strings;
+extern crate alloc;
 
 use alloc::format;
 use graphite_ui::{Align, Font};
-use librecalc_abi::Key;
+use n0120_hardware::keyboard::Key;
 
-librecalc_abi::app!(strings::APP_NAMES, main, 1, EXAM);
+librecalc_abi::app!("apps.clock", main, 1, EXAM);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -24,7 +24,7 @@ fn main() -> u32 {
     let mut accumulated_us: u64 = 0;
 
     graphite_ui::run(|ui| {
-        let s = strings::get();
+        let s = Lang::current();
         // Quitte complètement l'application avec exit(0) sur la touche Home
         if ui.take(Key::Back) {
             let _ = librecalc_abi::exit(0);
@@ -64,8 +64,8 @@ fn main() -> u32 {
         }
 
         let title = match tab {
-            Tab::Clock => s.clock,
-            Tab::Stopwatch => s.stopwatch,
+            Tab::Clock => s.t("clock.clock"),
+            Tab::Stopwatch => s.t("clock.stopwatch"),
         };
         ui.status_bar(title);
 
@@ -76,44 +76,45 @@ fn main() -> u32 {
 
         // Barre d'onglets en haut
         ui.row()
-        .padding(12, 4)
-        .gap(8)
-        .align(Align::Center)
-        .show(|ui| {
-            let (c_bg, c_fg) = if tab == Tab::Clock {
-                (accent, ui.theme.background)
-            } else {
-                (theme_surface, secondary)
-            };
-            ui.row()
-            .background(c_bg)
-            .radius(8)
-            .padding(10, 4)
+            .padding(12, 4)
+            .gap(8)
             .align(Align::Center)
             .show(|ui| {
-                ui.text(s.clock).font(Font::SmallStrong).color(c_fg);
-            });
+                let (c_bg, c_fg) = if tab == Tab::Clock {
+                    (accent, ui.theme.background)
+                } else {
+                    (theme_surface, secondary)
+                };
+                ui.row()
+                    .background(c_bg)
+                    .radius(8)
+                    .padding(10, 4)
+                    .align(Align::Center)
+                    .show(|ui| {
+                        ui.text(s.t("clock.clock"))
+                            .font(Font::SmallStrong)
+                            .color(c_fg);
+                    });
 
-            let (s_bg, s_fg) = if tab == Tab::Stopwatch {
-                (accent, ui.theme.background)
-            } else {
-                (theme_surface, secondary)
-            };
-            ui.row()
-            .background(s_bg)
-            .radius(8)
-            .padding(10, 4)
-            .align(Align::Center)
-            .show(|ui| {
-                ui.text(s.stopwatch).font(Font::SmallStrong).color(s_fg);
+                let (s_bg, s_fg) = if tab == Tab::Stopwatch {
+                    (accent, ui.theme.background)
+                } else {
+                    (theme_surface, secondary)
+                };
+                ui.row()
+                    .background(s_bg)
+                    .radius(8)
+                    .padding(10, 4)
+                    .align(Align::Center)
+                    .show(|ui| {
+                        ui.text(s.t("clock.stopwatch"))
+                            .font(Font::SmallStrong)
+                            .color(s_fg);
+                    });
             });
-        });
 
         // Heure et chronomètre centrés
-        ui.column()
-        .grow(1)
-        .align(Align::Center)
-        .show(|ui| {
+        ui.column().grow(1).align(Align::Center).show(|ui| {
             ui.spacer();
             match tab {
                 Tab::Clock => {
@@ -146,13 +147,15 @@ fn main() -> u32 {
 
                     ui.column().height(10).show(|_| {});
                     let state_label = if running {
-                        s.running
+                        s.t("clock.running")
                     } else if total_us > 0 {
-                        s.paused
+                        s.t("clock.paused")
                     } else {
-                        s.ready
+                        s.t("clock.ready")
                     };
-                    ui.text(state_label).font(Font::SmallStrong).color(secondary);
+                    ui.text(state_label)
+                        .font(Font::SmallStrong)
+                        .color(secondary);
                 }
             }
             ui.spacer();

@@ -7,12 +7,9 @@ edition = "2024"
 crate-type = ["staticlib"]
 
 [dependencies]
+n0120-hardware.workspace = true
+librecalc-i18n.workspace = true
 librecalc-abi = { workspace = true }
 graphite-ui = { workspace = true }
 librecalc-math = { path = "../../math" }
 librecalc-eigenmath = { path = "../../math/eigenmath" }
-heapless = "0.8"
-
-# Turns languages/*.json into Rust (see tools/i18n.rs).
-[build-dependencies]
-serde_json.workspace = true

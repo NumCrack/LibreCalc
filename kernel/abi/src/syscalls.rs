@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use crate::Error;
+use n0120_hardware::Rect;
 
 #[allow(clippy::crate_in_macro_def)]
 #[macro_export]
@@ -63,17 +64,10 @@ macro_rules! syscall_definitions {
                 Ok(())
             }
             0x20 => fn display_push_rect(rect: Rect, pixels: &[u16]) -> () {
-                let [x, y, width, height] = rect.on_screen().ok_or(Error::EINVAL)?;
-                if pixels.len() != usize::from(width) * usize::from(height) {
-                    return Err(Error::EINVAL);
-                }
-                n0120_hardware::push_rect(x, y, width, height, pixels.iter().copied());
-                Ok(())
+                n0120_hardware::push_rect(rect, pixels.iter().copied()).then_some(()).ok_or(Error::EINVAL)
             }
             0x21 => fn display_fill_rect(rect: Rect, color: u32) -> () {
-                let [x, y, width, height] = rect.on_screen().ok_or(Error::EINVAL)?;
-                n0120_hardware::fill_rect(x, y, width, height, color as u16);
-                Ok(())
+                n0120_hardware::fill_rect(rect, color as u16).then_some(()).ok_or(Error::EINVAL)
             }
             0x22 => fn display_wait_for_vblank() -> () {
                 n0120_hardware::wait_for_vblank().then_some(()).ok_or(Error::ETIMEDOUT)
@@ -82,19 +76,12 @@ macro_rules! syscall_definitions {
                 Ok(n0120_hardware::micros())
             }
             0x31 => fn wait_event(keys: u64, timeout_us: u32) -> u64 {
-                let end = n0120_hardware::micros() + u64::from(timeout_us);
-                loop {
-                    let now = crate::keyboard::scan(owner, next);
-                    if now != keys || next.is_some() || n0120_hardware::micros() >= end {
-                        return Ok(now);
-                    }
-                    n0120_hardware::sleep_until(end.min(n0120_hardware::micros() + 20_000));
-                }
+                Ok(crate::keyboard::wait_event(owner, next, keys, timeout_us))
             }
             0x41 => fn sleep_us(microseconds: u32) -> () {
                 let end = n0120_hardware::micros() + u64::from(microseconds);
                 while n0120_hardware::micros() < end {
-                    n0120_hardware::sleep_until(end);
+                    n0120_hardware::sleep_until(end.min(crate::keyboard::screen_deadline(false)));
                 }
                 Ok(())
             }
@@ -132,101 +119,6 @@ macro_rules! syscall_definitions {
             }
         }
     };
-}
-
-macro_rules! keys {
-    ($($name:ident = $bit:literal $(=> $typed:expr)?,)*) => {
-        #[repr(u8)]
-        #[derive(Copy, Clone)]
-        pub enum Key {
-            $($name = $bit,)*
-        }
-        pub const CHARACTERS: [[u8; 3]; 64] = {
-            let mut table = [[0; 3]; 64];
-            $($(table[$bit] = $typed;)?)*
-            table
-        };
-    };
-}
-
-keys! {
-    Left = 0,
-    Up = 1,
-    Down = 2,
-    Right = 3,
-    OK = 4,
-    Back = 5,
-    Home = 6,
-    OnOff = 8,
-    Shift = 12,
-    Alpha = 13,
-    XNT = 14 => [b'x', 0, b':'],
-    Var = 15 => [0, 0, b';'],
-    Toolbox = 16 => [0, 0, b'"'],
-    Backspace = 17 => [0, 0, b'%'],
-    Exp = 18 => *b"e[a",
-    Ln = 19 => [0, b']', b'b'],
-    Log = 20 => [0, b'{', b'c'],
-    Imaginary = 21 => *b"i}d",
-    Comma = 22 => *b",_e",
-    Power = 23 => [b'^', 0, b'f'],
-    Sin = 24 => [0, 0, b'g'],
-    Cos = 25 => [0, 0, b'h'],
-    Tan = 26 => [0, 0, b'i'],
-    Pi = 27 => [0, b'=', b'j'],
-    Sqrt = 28 => [0, b'<', b'k'],
-    Square = 29 => [0, b'>', b'l'],
-    Seven = 30 => [b'7', 0, b'm'],
-    Eight = 31 => [b'8', 0, b'n'],
-    Nine = 32 => [b'9', 0, b'o'],
-    LeftParenthesis = 33 => [b'(', 0, b'p'],
-    RightParenthesis = 34 => [b')', 0, b'q'],
-    Four = 36 => [b'4', 0, b'r'],
-    Five = 37 => [b'5', 0, b's'],
-    Six = 38 => [b'6', 0, b't'],
-    Multiplication = 39 => [b'*', 0, b'u'],
-    Division = 40 => [b'/', 0, b'v'],
-    One = 42 => [b'1', 0, b'w'],
-    Two = 43 => [b'2', 0, b'x'],
-    Three = 44 => [b'3', 0, b'y'],
-    Plus = 45 => [b'+', 0, b'z'],
-    Minus = 46 => [b'-', 0, b' '],
-    Zero = 48 => [b'0', 0, b'?'],
-    Dot = 49 => [b'.', 0, b'!'],
-    EE = 50 => [b'E', 0, 0],
-    Ans = 51,
-    EXE = 52,
-    // the kernel reports SHIFT and ALPHA (once or locked) for the presses in each scan.
-    // Computer is held while a computer is connected (in exam mode, it may end the exam).
-    Computer = 60,
-    ShiftOn = 61,
-    AlphaOn = 62,
-    AlphaLock = 63,
-}
-
-impl Key {
-    pub const fn is_pressed(self, state: u64) -> bool {
-        state & (1u64 << self as u8) != 0
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Rect {
-    pub x: i16,
-    pub y: i16,
-    pub width: i16,
-    pub height: i16,
-}
-
-impl Rect {
-    /// x, y, width and height, when all of it is on the 320 × 240 screen.
-    pub fn on_screen(self) -> Option<[u16; 4]> {
-        let fits = |start: i16, length: i16, screen: i16| {
-            start >= 0 && length >= 0 && i32::from(start) + i32::from(length) <= i32::from(screen)
-        };
-        (fits(self.x, self.width, 320) && fits(self.y, self.height, 240))
-            .then_some([self.x, self.y, self.width, self.height].map(|value| value as u16))
-    }
 }
 
 pub trait Arg: Sized {
@@ -407,7 +299,7 @@ macro_rules! app_calls {
                     $crate::syscalls::Arg::encode($arg, &mut registers[next..]);
                     next += <$ty as $crate::syscalls::Arg>::REGISTERS;
                 )*
-                unsafe { <$ret as $crate::syscalls::Ret>::decode(call($id, registers)?) }
+                unsafe { <$ret as $crate::syscalls::Ret>::decode($crate::syscalls::call($id, registers)?) }
             }
         )*
     };
@@ -441,4 +333,22 @@ macro_rules! kernel_dispatch {
             _ => Err($crate::Error::ENOSYS),
         }
     }};
+}
+
+pub(crate) fn call(number: u32, [a0, a1, a2, a3]: [u32; 4]) -> Result<u64, Error> {
+    let (status, low, high): (i32, u32, u32);
+    unsafe {
+        core::arch::asm!(
+            "svc 0",
+            in("r12") number,
+            inlateout("r0") a0 => status,
+            inlateout("r1") a1 => low,
+            inlateout("r2") a2 => high,
+            in("r3") a3,
+        );
+    }
+    match status {
+        0 => Ok(u64::from(low) | u64::from(high) << 32),
+        error => Err(Error::from_code(error)),
+    }
 }

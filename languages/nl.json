@@ -12,23 +12,11 @@
     "not_opened_why": "Te veel apps open, of geheugen vol."
   },
   "home": {
-    "app_name": "Start",
     "no_apps": "Geen apps geïnstalleerd"
   },
   "calculation": {
-    "app_name": "Rekenen",
-    "empty_hint": "Exacte uitkomsten, complexe getallen, afgeleiden, integralen. [Toolbox] / [Var]",
     "toolbox": "Gereedschap",
     "variables": "Opgeslagen variabelen",
-    "settings": "Instellingen rekenen",
-    "input_label": "Invoer: ",
-    "exact_label": "Exact: ",
-    "decimal_label": "Decimaal: ",
-    "simplified_label": "Vereenvoudigd: ",
-    "polar_label": "Polair: ",
-    "details": "Details van de uitkomst",
-    "close": "Sluiten",
-    "reuse": "Hergebruiken",
     "toolbox_categories": [
       "Analyse (d/dx, ∫, Σ, Π)",
       "Complexe getallen",
@@ -97,13 +85,6 @@
         "Spoor trace(M)",
         "Geadjugeerde adj(M)"
       ]
-    ],
-    "settings_options": [
-      "Hoek: radialen (RAD)",
-      "Hoek: graden (DEG)",
-      "Hoek: gon (GRAD)",
-      "Complex: cartesisch (a+bi)",
-      "Complex: polair (r·e^iθ)"
     ],
     "errors": [
       "Syntaxfout",
@@ -239,7 +220,6 @@
     ]
   },
   "clock": {
-    "app_name": "Klok",
     "clock": "Klok",
     "stopwatch": "Stopwatch",
     "running": "Loopt...",
@@ -247,7 +227,6 @@
     "ready": "Klaar"
   },
   "elements": {
-    "app_name": "Elementen",
     "families": [
       "Niet-metalen",
       "Edelgassen",
@@ -283,7 +262,6 @@
     "conditions_note": "(dichtheid en druk bij kamertemperatuur)."
   },
   "redox": {
-    "app_name": "Redox",
     "input_placeholder": "Bijv. MnO4- + Fe2+ -> Mn2+ + Fe3+",
     "insert": "Stof / element invoegen",
     "pairs": "Redoxkoppels (Ox / Red)",
@@ -311,7 +289,6 @@
     "unknown_symbol": "Onbekend symbool"
   },
   "settings": {
-    "app_name": "Instellingen",
     "title": "Instellingen",
     "precision_title": "Significante cijfers",
     "set_time": "Tijd instellen",
@@ -361,5 +338,14 @@
     "exam_confirm_message": "Alleen een computer kan hem weer uitschakelen.",
     "enable": "Inschakelen",
     "exam_confirm_title": "Examenmodus inschakelen?"
+  },
+  "apps": {
+    "home": "Start",
+    "calculation": "Rekenen",
+    "clock": "Klok",
+    "elements": "Elementen",
+    "redox": "Redox",
+    "settings": "Instellingen",
+    "hello": "UITest"
   }
 }

@@ -12,23 +12,11 @@
     "not_opened_why": "Too many apps open, or memory full."
   },
   "home": {
-    "app_name": "Home",
     "no_apps": "No apps installed"
   },
   "calculation": {
-    "app_name": "Calculation",
-    "empty_hint": "Exact results, complex numbers, derivatives, integrals. [Toolbox] / [Var]",
     "toolbox": "Toolbox",
     "variables": "Stored variables",
-    "settings": "Calculation settings",
-    "input_label": "Input: ",
-    "exact_label": "Exact: ",
-    "decimal_label": "Decimal: ",
-    "simplified_label": "Simplified: ",
-    "polar_label": "Polar: ",
-    "details": "Result details",
-    "close": "Close",
-    "reuse": "Reuse",
     "toolbox_categories": [
       "Calculus (d/dx, ∫, Σ, Π)",
       "Complex numbers",
@@ -97,13 +85,6 @@
         "Trace trace(M)",
         "Adjugate adj(M)"
       ]
-    ],
-    "settings_options": [
-      "Angle: Radians (RAD)",
-      "Angle: Degrees (DEG)",
-      "Angle: Gradians (GRAD)",
-      "Complex: Cartesian (a+bi)",
-      "Complex: Polar (r·e^iθ)"
     ],
     "errors": [
       "Syntax error",
@@ -239,7 +220,6 @@
     ]
   },
   "clock": {
-    "app_name": "Clock",
     "clock": "Clock",
     "stopwatch": "Stopwatch",
     "running": "Running...",
@@ -247,7 +227,6 @@
     "ready": "Ready"
   },
   "elements": {
-    "app_name": "Elements",
     "families": [
       "Nonmetals",
       "Noble gases",
@@ -283,7 +262,6 @@
     "conditions_note": "(density and pressure at room temperature)."
   },
   "redox": {
-    "app_name": "Redox",
     "input_placeholder": "E.g. MnO4- + Fe2+ -> Mn2+ + Fe3+",
     "insert": "Insert species / element",
     "pairs": "Redox pairs (Ox / Red)",
@@ -311,7 +289,6 @@
     "unknown_symbol": "Unknown symbol"
   },
   "settings": {
-    "app_name": "Settings",
     "title": "Settings",
     "precision_title": "Significant figures",
     "set_time": "Set time",
@@ -361,5 +338,14 @@
     "exam_confirm_message": "Only a computer can turn it off again.",
     "enable": "Enable",
     "exam_confirm_title": "Enable exam mode?"
+  },
+  "apps": {
+    "home": "Home",
+    "calculation": "Calculation",
+    "clock": "Clock",
+    "elements": "Elements",
+    "redox": "Redox",
+    "settings": "Settings",
+    "hello": "UITest"
   }
 }
