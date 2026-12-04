@@ -817,6 +817,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "librecalc-units"
+version = "0.1.0"
+dependencies = [
+ "graphite-ui",
+ "librecalc-abi",
+ "librecalc-i18n",
+ "n0120-hardware",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"

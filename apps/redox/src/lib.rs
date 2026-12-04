@@ -20,16 +20,22 @@ librecalc_abi::app!(
     graphite_ui::app_icon(Icon::Sigma, SKY_500)
 );
 
-const FREQUENT_ITEMS: [&str; 16] = [
-    "-> ", "MnO4-", "Mn2+", "Fe2+", "Fe3+", "Cu2+", "Cu", "Cr2O7^2-", "Cr3+", "I2", "I-",
-    "S2O3^2-", "S4O6^2-", "H+", "H2O", "HO-",
+const FREQUENT_ITEMS: [&str; 24] = [
+    "-> ", "O2", "CO2", "H2O", "CH4", "C3H8", "H+", "HO-", "HCl", "NH3", "MnO4-", "Mn2+", "Fe2+",
+    "Fe3+", "Cu2+", "Cu", "Cr2O7^2-", "Cr3+", "I2", "I-", "S2O3^2-", "S4O6^2-", "(", ")",
 ];
 
 enum Modal {
     None,
     Frequent,
-    Elements { query: String },
-    Ion { symbol: &'static str, delta_e: i8 },
+    Elements {
+        query: String,
+    },
+    AtomConfig {
+        symbol: &'static str,
+        count: u8,
+        delta_e: i8,
+    },
 }
 
 struct State {
@@ -39,7 +45,7 @@ struct State {
 }
 
 fn main() -> u32 {
-    let initial = String::from("MnO4- + Fe2+ -> Mn2+ + Fe3+");
+    let initial = String::from("C3H8 + O2 -> CO2 + H2O");
     let mut state = State {
         result: analyze_equation(&initial),
         equation: initial,
@@ -102,24 +108,32 @@ fn render_app(ui: &mut Ui, state: &mut State) {
                     ui.set_focus(0);
                 });
 
-            // 3. Affichage des resultats (cartes focusables pour permettre le defilement)
+            // 3. Affichage des resultats
             match &state.result {
                 Ok(res) => {
-                    section_card(ui, s.t("redox.pairs"), accent, |ui| {
-                        for p in &res.pairs {
-                            ui.row().gap(6).align(Align::Center).show(|ui| {
-                                ui.text(&p.ox).font(Font::BodyStrong).color(accent);
-                                ui.text("/").color(secondary);
-                                ui.text(&p.red).font(Font::BodyStrong);
-                            });
-                        }
-                    });
+                    if let Some(balanced) = &res.balanced_equation {
+                        section_card(ui, s.t("redox.balanced"), VIOLET_500, |ui| {
+                            ui.text(balanced).font(Font::BodyStrong);
+                        });
+                    }
 
-                    section_card(ui, s.t("redox.half_equations"), EMERALD_600, |ui| {
-                        for p in &res.pairs {
-                            ui.text(&p.equation).font(Font::SmallStrong);
-                        }
-                    });
+                    if !res.pairs.is_empty() {
+                        section_card(ui, s.t("redox.pairs"), accent, |ui| {
+                            for p in &res.pairs {
+                                ui.row().gap(6).align(Align::Center).show(|ui| {
+                                    ui.text(&p.ox).font(Font::BodyStrong).color(accent);
+                                    ui.text("/").color(secondary);
+                                    ui.text(&p.red).font(Font::BodyStrong);
+                                });
+                            }
+                        });
+
+                        section_card(ui, s.t("redox.half_equations"), EMERALD_600, |ui| {
+                            for p in &res.pairs {
+                                ui.text(&p.equation).font(Font::SmallStrong);
+                            }
+                        });
+                    }
 
                     section_card(ui, s.t("redox.spectators"), AMBER_600, |ui| {
                         if res.spectators.is_empty() {
@@ -183,6 +197,7 @@ fn render_modals(ui: &mut Ui, state: &mut State) {
         Modal::Frequent => {
             let mut close = false;
             let mut open_elements = false;
+            let mut clear_all = false;
             let mut picked_token: Option<&'static str> = None;
 
             ui.overlay(Align::Center)
@@ -195,9 +210,12 @@ fn render_modals(ui: &mut Ui, state: &mut State) {
                     ui.theme.surface = track;
                     ui.text(s.t("redox.toolbox_title")).font(Font::TitleStrong);
 
-                    ui.column().height(145).scroll().gap(4).show(|ui| {
+                    ui.column().height(155).scroll().gap(4).show(|ui| {
                         ui.list_row(Icon::Folder, s.t("redox.all_elements"), "")
                             .on_click(|| open_elements = true);
+
+                        ui.list_row(Icon::CircleDashed, s.t("redox.clear"), "")
+                            .on_click(|| clear_all = true);
 
                         for &item in &FREQUENT_ITEMS {
                             ui.button(item).on_click(|| picked_token = Some(item));
@@ -213,8 +231,13 @@ fn render_modals(ui: &mut Ui, state: &mut State) {
                     query: String::new(),
                 };
                 ui.set_focus(0);
+            } else if clear_all {
+                state.equation.clear();
+                state.result = analyze_equation(&state.equation);
+                state.modal = Modal::None;
+                ui.set_focus(0);
             } else if let Some(tok) = picked_token {
-                insert_token(&mut state.equation, tok);
+                insert_token(&mut state.equation, tok, false);
                 state.result = analyze_equation(&state.equation);
                 state.modal = Modal::None;
                 ui.set_focus(0);
@@ -269,8 +292,9 @@ fn render_modals(ui: &mut Ui, state: &mut State) {
             ui.theme.surface = surface;
 
             if let Some(sym) = chosen_symbol {
-                state.modal = Modal::Ion {
+                state.modal = Modal::AtomConfig {
                     symbol: sym,
+                    count: 1,
                     delta_e: 0,
                 };
                 ui.set_focus(0);
@@ -280,49 +304,57 @@ fn render_modals(ui: &mut Ui, state: &mut State) {
             }
         }
 
-        Modal::Ion { symbol, delta_e } => {
+        Modal::AtomConfig {
+            symbol,
+            count,
+            delta_e,
+        } => {
             let sym = *symbol;
             let mut back_to_elements = false;
-            let mut confirm = false;
+            let mut insert_mode: Option<bool> = None;
 
             ui.overlay(Align::Center)
-                .width(270)
+                .width(280)
                 .background(surface)
                 .radius(14)
-                .padding(14, 12)
-                .gap(8)
+                .padding(12, 10)
+                .gap(6)
                 .show(|ui| {
                     ui.theme.surface = track;
-                    ui.text(s.t("redox.ion_title")).font(Font::TitleStrong);
+                    ui.text(s.t("redox.atom_title")).font(Font::TitleStrong);
 
-                    let preview = format_ion(sym, *delta_e);
+                    let preview = format_species_part(sym, *count, *delta_e);
                     ui.row().align(Align::Center).show(|ui| {
                         ui.spacer();
                         ui.text(&preview).font(Font::TitleStrong).color(accent);
                         ui.spacer();
                     });
 
-                    let desc = match *delta_e {
-                        0 => String::from(s.t("redox.neutral")),
-                        n if n > 0 => s.t("redox.cation").replace("{n}", &format!("{n}")),
-                        n => s.t("redox.anion").replace("{n}", &format!("{}", -n)),
-                    };
-                    ui.text(&desc).font(Font::Small).color(secondary);
+                    let count_idx = (*count).saturating_sub(1) as i16;
+                    ui.slider(s.t("redox.subscript"), count_idx, 12)
+                        .on_change(|v| *count = (v + 1) as u8);
 
-                    let slider_val = (*delta_e + 4) as i16;
-                    ui.slider(s.t("redox.electrons"), slider_val, 11)
+                    let charge_idx = (*delta_e + 4) as i16;
+                    ui.slider(s.t("redox.electrons"), charge_idx, 11)
                         .on_change(|v| *delta_e = (v - 4) as i8);
 
+                    ui.text(s.t("redox.append_hint"))
+                        .font(Font::Small)
+                        .color(secondary);
+
+                    ui.button(s.t("redox.append"))
+                        .on_click(|| insert_mode = Some(true));
+
                     ui.button(s.t("redox.insert_equation"))
-                        .on_click(|| confirm = true);
+                        .on_click(|| insert_mode = Some(false));
 
                     back_to_elements = ui.take(Key::Back);
                 });
             ui.theme.surface = surface;
 
-            if confirm {
-                let token = format_ion(sym, *delta_e);
-                insert_token(&mut state.equation, &token);
+            if let Some(glue) = insert_mode {
+                let token = format_species_part(sym, *count, *delta_e);
+                insert_token(&mut state.equation, &token, glue);
                 state.result = analyze_equation(&state.equation);
                 state.modal = Modal::None;
                 ui.set_focus(0);
@@ -337,8 +369,8 @@ fn render_modals(ui: &mut Ui, state: &mut State) {
 }
 
 fn smart_chem_format(old: &str, mut new: String) -> String {
-    if new.len() == old.len() + 1 {
-        if let Some(last) = new.pop() {
+    if new.len() == old.len() + 1
+        && let Some(last) = new.pop() {
             let prev = new.as_bytes().last().copied().unwrap_or(b' ');
             let capitalize = last.is_ascii_lowercase()
                 && (prev == b' '
@@ -353,29 +385,50 @@ fn smart_chem_format(old: &str, mut new: String) -> String {
                 last
             });
         }
-    }
     new
 }
 
-fn format_ion(symbol: &str, delta_e: i8) -> String {
-    match delta_e {
-        0 => String::from(symbol),
-        1 => format!("{}+", symbol),
-        -1 => format!("{}-", symbol),
-        n if n > 1 => format!("{}{}+", symbol, n),
-        n => format!("{}{}-", symbol, -n),
+fn format_species_part(symbol: &str, count: u8, delta_e: i8) -> String {
+    let mut out = String::from(symbol);
+    if count > 1 {
+        out.push_str(&format!("{}", count));
     }
+    match delta_e {
+        0 => {}
+        1 => out.push('+'),
+        -1 => out.push('-'),
+        n if n > 1 => {
+            if count > 1 {
+                out.push_str(&format!("^{}+", n));
+            } else {
+                out.push_str(&format!("{}+", n));
+            }
+        }
+        n => {
+            if count > 1 {
+                out.push_str(&format!("^{}-", -n));
+            } else {
+                out.push_str(&format!("{}-", -n));
+            }
+        }
+    }
+    out
 }
 
-fn insert_token(input: &mut String, token: &str) {
+fn insert_token(input: &mut String, token: &str, glue: bool) {
+    if token == "(" || token == ")" || glue {
+        input.push_str(token);
+        return;
+    }
     let trimmed = input.trim_end();
     if !trimmed.is_empty()
         && !trimmed.ends_with('+')
         && !trimmed.ends_with('>')
         && !trimmed.ends_with('=')
+        && !trimmed.ends_with('(')
     {
         input.push_str(" + ");
-    } else if !input.is_empty() && !input.ends_with(' ') {
+    } else if !input.is_empty() && !input.ends_with(' ') && !input.ends_with('(') {
         input.push(' ');
     }
     input.push_str(token);

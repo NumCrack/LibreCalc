@@ -5,6 +5,7 @@ members = [
     "apps/clock",
     "apps/hello",
     "apps/redox",
+    "apps/units",
     "apps/settings",
     "apps/home",
     "bootloader",

@@ -18,6 +18,7 @@ pub struct HalfEquation {
 
 #[derive(Clone, Debug)]
 pub struct AnalysisResult {
+    pub balanced_equation: Option<String>,
     pub pairs: Vec<HalfEquation>,
     pub spectators: Vec<String>,
 }
@@ -31,8 +32,71 @@ fn gcd(mut a: u32, mut b: u32) -> u32 {
     a.max(1)
 }
 
+fn gcd_i64(mut a: i64, mut b: i64) -> i64 {
+    a = a.abs();
+    b = b.abs();
+    while b != 0 {
+        let t = b;
+        b = a % b;
+        a = t;
+    }
+    a.max(1)
+}
+
 fn lcm(a: u32, b: u32) -> u32 {
     (a / gcd(a, b)) * b
+}
+
+fn lcm_i64(a: i64, b: i64) -> i64 {
+    if a == 0 || b == 0 {
+        return 0;
+    }
+    (a.abs() / gcd_i64(a, b)) * b.abs()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Frac {
+    num: i64,
+    den: i64,
+}
+
+impl Frac {
+    const ZERO: Self = Self { num: 0, den: 1 };
+    const ONE: Self = Self { num: 1, den: 1 };
+
+    fn new(mut num: i64, mut den: i64) -> Self {
+        if den < 0 {
+            num = -num;
+            den = -den;
+        }
+        if num == 0 {
+            return Self::ZERO;
+        }
+        let g = gcd_i64(num, den);
+        Self {
+            num: num / g,
+            den: den / g,
+        }
+    }
+
+    fn from_int(n: i64) -> Self {
+        Self { num: n, den: 1 }
+    }
+
+    fn sub(self, other: Self) -> Self {
+        Self::new(
+            self.num * other.den - other.num * self.den,
+            self.den * other.den,
+        )
+    }
+
+    fn mul(self, other: Self) -> Self {
+        Self::new(self.num * other.num, self.den * other.den)
+    }
+
+    fn div(self, other: Self) -> Self {
+        Self::new(self.num * other.den, self.den * other.num)
+    }
 }
 
 pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
@@ -44,11 +108,17 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
         return Err(Lang::current().t("redox.missing_arrow"));
     };
 
-    let mut lhs = parse_side(lhs_str)?;
-    let mut rhs = parse_side(rhs_str)?;
-    if lhs.is_empty() || rhs.is_empty() {
+    let raw_lhs = parse_side(lhs_str)?;
+    let raw_rhs = parse_side(rhs_str)?;
+    if raw_lhs.is_empty() || raw_rhs.is_empty() {
         return Err(Lang::current().t("redox.empty_sides"));
     }
+
+    // 0. Equilibrage universel (conservation des atomes et des charges)
+    let balanced_equation = solve_universal_balance(&raw_lhs, &raw_rhs);
+
+    let mut lhs = raw_lhs;
+    let mut rhs = raw_rhs;
 
     // 1. Detection des especes spectatrices
     let mut spectators = Vec::new();
@@ -67,10 +137,10 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
     }
 
     // Retirer solvant / milieu (H+, H2O, HO-, H3O+) de la recherche de couples principaux
-    let is_medium = |s: &Species| -> bool {
+    let is_medium = |sp: &Species| -> bool {
         let mut h = 0;
         let mut o = 0;
-        for (el, cnt) in &s.atoms {
+        for (el, cnt) in &sp.atoms {
             if el == "H" {
                 h += *cnt;
             } else if el == "O" {
@@ -79,14 +149,14 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
                 return false;
             }
         }
-        (h == 1 && o == 0 && s.charge == 1)       // H+
-        || (h == 2 && o == 1 && s.charge == 0)  // H2O
-        || (h == 1 && o == 1 && s.charge == -1) // HO-
-        || (h == 3 && o == 1 && s.charge == 1) // H3O+
+        (h == 1 && o == 0 && sp.charge == 1)       // H+
+        || (h == 2 && o == 1 && sp.charge == 0)  // H2O
+        || (h == 1 && o == 1 && sp.charge == -1) // HO-
+        || (h == 3 && o == 1 && sp.charge == 1) // H3O+
     };
 
-    let active_lhs: Vec<Species> = lhs.into_iter().filter(|s| !is_medium(s)).collect();
-    let active_rhs: Vec<Species> = rhs.into_iter().filter(|s| !is_medium(s)).collect();
+    let active_lhs: Vec<Species> = lhs.into_iter().filter(|sp| !is_medium(sp)).collect();
+    let active_rhs: Vec<Species> = rhs.into_iter().filter(|sp| !is_medium(sp)).collect();
 
     // 2. Association par element caracteristique
     let mut pairs = Vec::new();
@@ -100,15 +170,154 @@ pub fn analyze_equation(input: &str) -> Result<AnalysisResult, &'static str> {
             .find(|(idx, r)| !used_rhs[*idx] && main_element(r) == key_el)
         {
             used_rhs[idx] = true;
-            pairs.push(balance_half_equation(left, right, &key_el)?);
+            if let Ok(half) = balance_half_equation(left, right, &key_el) {
+                pairs.push(half);
+            }
         }
     }
 
-    if pairs.is_empty() {
+    if balanced_equation.is_none() && pairs.is_empty() {
         return Err(Lang::current().t("redox.no_pair"));
     }
 
-    Ok(AnalysisResult { pairs, spectators })
+    Ok(AnalysisResult {
+        balanced_equation,
+        pairs,
+        spectators,
+    })
+}
+
+fn solve_universal_balance(lhs: &[Species], rhs: &[Species]) -> Option<String> {
+    let n_lhs = lhs.len();
+    let n_rhs = rhs.len();
+    let cols = n_lhs + n_rhs;
+    if cols < 2 {
+        return None;
+    }
+
+    let mut elements: Vec<String> = Vec::new();
+    for sp in lhs.iter().chain(rhs.iter()) {
+        for (el, _) in &sp.atoms {
+            if !elements.contains(el) {
+                elements.push(el.clone());
+            }
+        }
+    }
+
+    let rows = elements.len() + 1;
+    let mut mat = vec![vec![Frac::ZERO; cols]; rows];
+
+    for (r, el) in elements.iter().enumerate() {
+        for (c, sp) in lhs.iter().enumerate() {
+            let count: u32 = sp
+                .atoms
+                .iter()
+                .filter(|(e, _)| e == el)
+                .map(|(_, cnt)| *cnt)
+                .sum();
+            mat[r][c] = Frac::from_int(count as i64);
+        }
+        for (c, sp) in rhs.iter().enumerate() {
+            let count: u32 = sp
+                .atoms
+                .iter()
+                .filter(|(e, _)| e == el)
+                .map(|(_, cnt)| *cnt)
+                .sum();
+            mat[r][n_lhs + c] = Frac::from_int(-(count as i64));
+        }
+    }
+
+    let charge_row = elements.len();
+    for (c, sp) in lhs.iter().enumerate() {
+        mat[charge_row][c] = Frac::from_int(sp.charge as i64);
+    }
+    for (c, sp) in rhs.iter().enumerate() {
+        mat[charge_row][n_lhs + c] = Frac::from_int(-(sp.charge as i64));
+    }
+
+    // Pivot de Gauss-Jordan
+    let mut pivot_row = 0;
+    let mut pivot_cols = Vec::new();
+    for col in 0..cols {
+        if pivot_row >= rows {
+            break;
+        }
+        let Some(sel) = (pivot_row..rows).find(|&r| mat[r][col].num != 0) else {
+            continue;
+        };
+        mat.swap(pivot_row, sel);
+        let pivot_val = mat[pivot_row][col];
+        for c in col..cols {
+            mat[pivot_row][c] = mat[pivot_row][c].div(pivot_val);
+        }
+        for r in 0..rows {
+            if r != pivot_row && mat[r][col].num != 0 {
+                let factor = mat[r][col];
+                for c in col..cols {
+                    let sub = factor.mul(mat[pivot_row][c]);
+                    mat[r][c] = mat[r][c].sub(sub);
+                }
+            }
+        }
+        pivot_cols.push(col);
+        pivot_row += 1;
+    }
+
+    let free_cols: Vec<usize> = (0..cols).filter(|c| !pivot_cols.contains(c)).collect();
+    if free_cols.len() != 1 {
+        return None;
+    }
+    let free = free_cols[0];
+
+    let mut sol = vec![Frac::ZERO; cols];
+    sol[free] = Frac::ONE;
+    for (r, &pcol) in pivot_cols.iter().enumerate() {
+        sol[pcol] = Frac::ZERO.sub(mat[r][free]);
+    }
+
+    let mut common_den = 1i64;
+    for f in &sol {
+        if f.num <= 0 {
+            return None;
+        }
+        common_den = lcm_i64(common_den, f.den);
+    }
+
+    let mut ints: Vec<i64> = sol.iter().map(|f| f.num * (common_den / f.den)).collect();
+
+    let mut overall_gcd = 0i64;
+    for &v in &ints {
+        overall_gcd = if overall_gcd == 0 {
+            v
+        } else {
+            gcd_i64(overall_gcd, v)
+        };
+    }
+    if overall_gcd > 1 {
+        for v in &mut ints {
+            *v /= overall_gcd;
+        }
+    }
+
+    let fmt_side = |species: &[Species], coeffs: &[i64]| -> String {
+        species
+            .iter()
+            .zip(coeffs.iter())
+            .map(|(sp, &c)| {
+                if c == 1 {
+                    sp.formula.clone()
+                } else {
+                    format!("{} {}", c, sp.formula)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" + ")
+    };
+
+    let lhs_formatted = fmt_side(lhs, &ints[..n_lhs]);
+    let rhs_formatted = fmt_side(rhs, &ints[n_lhs..]);
+    Some(format!("{} -> {}", lhs_formatted, rhs_formatted))
 }
 
 fn main_element(s: &Species) -> String {
@@ -146,21 +355,21 @@ fn balance_half_equation(
     // Equilibrage O avec H2O
     let o_l = count_el(left, "O") as i32 * c_left as i32;
     let o_r = count_el(right, "O") as i32 * c_right as i32;
-    let delta_o = o_l - o_r; // > 0 => ajouter H2O a droite
+    let delta_o = o_l - o_r;
     let h2o_l = if delta_o < 0 { (-delta_o) as u32 } else { 0 };
     let h2o_r = if delta_o > 0 { delta_o as u32 } else { 0 };
 
     // Equilibrage H avec H+
     let h_l = count_el(left, "H") as i32 * c_left as i32 + (h2o_l as i32) * 2;
     let h_r = count_el(right, "H") as i32 * c_right as i32 + (h2o_r as i32) * 2;
-    let delta_h = h_l - h_r; // > 0 => ajouter H+ a droite
+    let delta_h = h_l - h_r;
     let hp_l = if delta_h < 0 { (-delta_h) as u32 } else { 0 };
     let hp_r = if delta_h > 0 { delta_h as u32 } else { 0 };
 
     // Equilibrage des charges avec e-
     let q_l = left.charge * (c_left as i32) + (hp_l as i32);
     let q_r = right.charge * (c_right as i32) + (hp_r as i32);
-    let delta_q = q_l - q_r; // > 0 => ajouter e- a gauche (left est l'oxydant)
+    let delta_q = q_l - q_r;
 
     let (e_l, e_r, ox, red) = if delta_q >= 0 {
         (
@@ -222,7 +431,6 @@ fn parse_side(side: &str) -> Result<Vec<Species>, &'static str> {
     let bytes = side.as_bytes();
     let mut start = 0;
 
-    // Decoupe sur '+' uniquement lorsqu'il est suivi d'un espace ou d'une nouvelle espece (pas une charge comme Fe2+)
     for i in 0..bytes.len() {
         if bytes[i] == b'+' {
             let prev = if i > 0 { bytes[i - 1] } else { b' ' };
@@ -253,7 +461,6 @@ fn parse_species(raw: &str) -> Result<Species, &'static str> {
     let bytes = s.as_bytes();
     let mut idx = 0;
 
-    // Coefficient initial eventuel (ex: "5 Fe2+" ou "5Fe2+")
     let mut coeff = 0u32;
     while idx < bytes.len() && bytes[idx].is_ascii_digit() {
         coeff = coeff * 10 + (bytes[idx] - b'0') as u32;
@@ -271,7 +478,6 @@ fn parse_species(raw: &str) -> Result<Species, &'static str> {
         return Err(Lang::current().t("redox.empty_species"));
     }
 
-    // Extraction de la charge en fin de formule (ex: ^2+, 2+, +, 2-, -)
     let (formula_part, charge) = extract_charge(body);
     let atoms = parse_atoms(formula_part)?;
     if atoms.is_empty() {
@@ -311,7 +517,6 @@ fn extract_charge(s: &str) -> (&str, i32) {
         if i > 0 && b[i - 1] == b'^' {
             return (&s[..i - 1], sign * mag);
         }
-        // Verifier si le chiffre etait une charge (ex: Fe2+) ou un indice (ex: MnO4-)
         if i > 0 && b[i - 1].is_ascii_lowercase() {
             return (&s[..i], sign * mag);
         }
