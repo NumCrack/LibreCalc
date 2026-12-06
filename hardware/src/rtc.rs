@@ -13,6 +13,25 @@ const RTC_ISR: *mut u32 = 0x5800_400C as *mut u32;
 const RTC_PRER: *mut u32 = 0x5800_4010 as *mut u32;
 const RTC_WPR: *mut u32 = 0x5800_4024 as *mut u32;
 
+// Estimated from a loss of 4 seconds over 1200 real seconds.
+// Adjust after a longer comparison against an external clock.
+const LSI_HZ: u32 = 31_893;
+
+// Prefer the largest asynchronous divider among equally accurate choices.
+fn rtc_prescaler(hz: u32) -> u32 {
+    let mut best = 0;
+    let mut best_error = u32::MAX;
+    for a in 1u32..=128 {
+        let s = ((hz + a / 2) / a).clamp(1, 32768);
+        let error = (a * s).abs_diff(hz);
+        if error <= best_error {
+            best_error = error;
+            best = ((a - 1) << 16) | (s - 1);
+        }
+    }
+    best
+}
+
 fn to_bcd(val: u32) -> u32 {
     ((val / 10) << 4) | (val % 10)
 }
@@ -47,21 +66,28 @@ pub fn initialize_rtc(initial_time: u32) {
         RTC_WPR.write_volatile(0xCA);
         RTC_WPR.write_volatile(0x53);
 
-        // INITS reste actif après un redémarrage : préserver l'horloge en cours.
-        if (RTC_ISR.read_volatile() & (1 << 4)) == 0 {
-            let h = to_bcd(((initial_time >> 16) & 0xFF).min(23));
-            let m = to_bcd(((initial_time >> 8) & 0xFF).min(59));
-            let s = to_bcd((initial_time & 0xFF).min(59));
+        let initialized = RTC_ISR.read_volatile() & (1 << 4) != 0;
+        let source_is_lsi = RCC_BDCR.read_volatile() & (3 << 8) == (2 << 8);
+        let prer = rtc_prescaler(LSI_HZ);
+        let update = source_is_lsi && (RTC_PRER.read_volatile() & 0x007F_7FFF) != prer;
 
-            RTC_ISR.write_volatile(RTC_ISR.read_volatile() | (1 << 7)); // INIT = 1
-            while (RTC_ISR.read_volatile() & (1 << 6)) == 0 {} // Attendre INITF
+        if !initialized || update {
+            RTC_ISR.write_volatile(RTC_ISR.read_volatile() | (1 << 7));
+            while RTC_ISR.read_volatile() & (1 << 6) == 0 {}
 
-            // Prédiviseurs pour 32 kHz -> 1 Hz (PREDIV_A = 127, PREDIV_S = 249)
-            RTC_PRER.write_volatile((127 << 16) | 249);
-            RTC_TR.write_volatile((h << 16) | (m << 8) | s);
-            RTC_DR.write_volatile(0x0026_2101);
-
-            RTC_ISR.write_volatile(RTC_ISR.read_volatile() & !(1 << 7)); // INIT = 0
+            if source_is_lsi {
+                // Write synchronous and asynchronous fields separately.
+                RTC_PRER.write_volatile(prer & 0x7FFF);
+                RTC_PRER.write_volatile(prer);
+            }
+            if !initialized {
+                let h = to_bcd(((initial_time >> 16) & 0xFF).min(23));
+                let m = to_bcd(((initial_time >> 8) & 0xFF).min(59));
+                let s = to_bcd((initial_time & 0xFF).min(59));
+                RTC_TR.write_volatile((h << 16) | (m << 8) | s);
+                RTC_DR.write_volatile(0x0026_2101);
+            }
+            RTC_ISR.write_volatile(RTC_ISR.read_volatile() & !(1 << 7));
         }
 
         RTC_ISR.write_volatile(RTC_ISR.read_volatile() & !(1 << 5)); // RSF = 0
