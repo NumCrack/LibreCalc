@@ -2,7 +2,10 @@
 #![no_std]
 
 use librecalc_i18n::Lang;
-use n0120_hardware::{Rect, keyboard::Key};
+use n0120_hardware::{
+    Rect,
+    keyboard::{InputMode, Key},
+};
 
 extern crate alloc;
 
@@ -141,27 +144,14 @@ fn main() -> u32 {
                 Some((expr, ..)) => input = Editor::from(expr),
                 None => calculate = true,
             }
-        } else if ui.take(Key::Backspace) {
+        } else if !alpha && ui.take(Key::Backspace) {
             if selected.take().is_none() {
                 input.backspace()
             }
         } else if !alpha && ui.take(Key::Toolbox) {
             menu = Menu::Toolbox;
-        } else if !alpha && ui.take(Key::Var) {
-            if shift {
-                input.type_str("->")
-            } else {
-                menu = Menu::Variables
-            }
-        } else if !alpha && ui.take(Key::Sqrt) {
-            if shift {
-                input.node(editor::Kind::Root, 0)
-            } else {
-                input.type_str("√")
-            }
-        } else if !alpha && ui.take(Key::Square) {
-            input.type_str("^2");
-            input.right();
+        } else if !alpha && !shift && ui.take(Key::Var) {
+            menu = Menu::Variables;
         } else if !alpha && ui.take(Key::XNT) {
             let next = match input.before() {
                 Some('x') => "n",
@@ -172,33 +162,19 @@ fn main() -> u32 {
                 input.backspace()
             }
             input.type_str(next);
-        } else if let Some(&(_, text, shifted)) = [
-            (Key::Ans, "Ans", "Ans"),
-            (Key::Sin, "sin(", "asin("),
-            (Key::Cos, "cos(", "acos("),
-            (Key::Tan, "tan(", "atan("),
-            (Key::Ln, "ln(", "exp("),
-            (Key::Log, "log(", "10^"),
-            (Key::Exp, "e", "i"),
-            (Key::Pi, "π", "="),
-        ]
-        .iter()
-        .find(|word| !alpha && ui.take(word.0))
-        {
-            input.type_str(if shift { shifted } else { text });
         } else {
-            let operators = [
-                Key::Plus,
-                Key::Minus,
-                Key::Multiplication,
-                Key::Division,
-                Key::Power,
-            ];
-            if !alpha && input.root.is_empty() && operators.into_iter().any(|key| ui.pressed(key)) {
-                input.type_str("Ans");
-            }
-            while let Some(typed) = ui.typed() {
-                input.type_str(typed.encode_utf8(&mut [0; 4]));
+            while let Some(typed) = ui.typed(InputMode::Math) {
+                if input.root.is_empty() && ["+", "-", "*", "/", "^"].contains(&typed) {
+                    input.type_str("Ans");
+                }
+                if typed == "root(" {
+                    input.node(editor::Kind::Root, 0);
+                } else {
+                    input.type_str(typed);
+                    if typed == "^2" {
+                        input.right();
+                    }
+                }
             }
         }
 

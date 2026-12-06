@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-
-//! Turns assets/ into anti-aliased 4-bit glyphs for the kit: every font in FONTS, and the Lucide
-//! icons in ICONS at each size in ICON_SIZES, which are glyphs of the Lucide icon font.
-
 use std::{fmt::Write, fs};
 
-/// (name, weight, size in px). This order is `Font`'s.
+/// name, weight, size in px
 const FONTS: [(&str, &str, f32); 7] = [
     ("Small", "Medium", 11.0),
     ("SmallStrong", "SemiBold", 11.0),
@@ -15,13 +11,9 @@ const FONTS: [(&str, &str, f32); 7] = [
     ("TitleStrong", "SemiBold", 15.0),
     ("DisplayStrong", "SemiBold", 48.0),
 ];
-/// The math characters the font has beyond Latin-1. It has no θ, Σ or Π: use ∑ and ∏.
-const EXTRA: &str = "ΔΩπ∂∅∏∑−√∞∫≈≠≤≥";
-/// Each icon comes in these sizes; graphite_ui picks by index.
+const EXTRA: &str = "ΔΩπ∂∅∏∑−√∞∫≈≠≤≥"; //for math to properly work
 const ICON_SIZES: [f32; 3] = [16.0, 20.0, 24.0];
-/// Lucide's names and characters in assets/lucide.ttf (lucide-static 1.70.0, font/info.json).
-/// New icons go at the end: apps store an icon's number in their header.
-const ICONS: [(&str, char); 21] = [
+const ICONS: [(&str, char); 22] = [
     ("BatteryFull", '\u{e055}'),
     ("Calculator", '\u{e1bc}'),
     ("ChartColumn", '\u{e2a3}'),
@@ -43,10 +35,9 @@ const ICONS: [(&str, char); 21] = [
     ("Trash2", '\u{e18e}'),
     ("Lock", '\u{e10b}'),
     ("GraduationCap", '\u{e234}'),
+    ("Ruler", '\u{e14b}'),
 ];
 
-/// A `FontData` literal: `characters` at `size`, 4-bit coverage packed two pixels per byte, low
-/// nibble first.
 fn rasterize(path: &str, size: f32, characters: impl Iterator<Item = char>) -> String {
     println!("cargo:rerun-if-changed={path}");
     let font = fontdue::Font::from_bytes(fs::read(path).unwrap(), Default::default()).unwrap();
@@ -93,7 +84,6 @@ fn main() {
     )
     .unwrap();
     if render {
-        // Printable ASCII and Latin-1 (the control codes in between come out empty), then EXTRA.
         writeln!(out, "const EXTRA: &str = {EXTRA:?};").unwrap();
         out += "static FONTS: [FontData; 7] = [\n";
         for (_, weight, size) in FONTS {
@@ -116,7 +106,6 @@ fn main() {
         names.join(", ")
     )
     .unwrap();
-    // So a number stored in an app header turns back into an Icon.
     writeln!(
         out,
         "impl Icon {{ pub const ALL: [Icon; {}] = [Icon::{}]; }}",

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-use crate::{Command, Font, Icon, Shape, character, color::*, draw, text_size};
+use crate::{Command, Font, Icon, Shape, color::*, draw, key_text, text_size};
 use alloc::{string::String, vec::Vec};
 use librecalc_abi::{AppHeader, Error, setting};
 use librecalc_i18n::Lang;
-use n0120_hardware::{Rect, keyboard::Key};
+use n0120_hardware::{
+    Rect,
+    keyboard::{InputMode, Key},
+};
 
 #[derive(Clone, Copy, Default)]
 pub struct Theme {
@@ -520,12 +523,12 @@ impl Ui {
         pressed
     }
 
-    pub fn typed(&mut self) -> Option<char> {
+    pub fn typed(&mut self, mode: InputMode) -> Option<&'static str> {
         let shift = Key::ShiftOn.is_pressed(self.held);
         let alpha = Key::AlphaOn.is_pressed(self.held) || Key::AlphaLock.is_pressed(self.held);
         let (key, typed) = (0..64)
             .filter(|&key| self.keys >> key & 1 != 0)
-            .find_map(|key| Some((key, character(key, shift, alpha)?)))
+            .find_map(|key| Some((key, key_text(key, shift, alpha, mode)?)))
             .filter(|_| self.layer > 0 || self.behind.is_none())?;
         self.keys &= !(1 << key);
         Some(typed)

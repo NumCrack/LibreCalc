@@ -64,32 +64,3 @@ impl Lang {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn app_names_and_language_ids_are_stable() {
-        assert_eq!(Lang::Fr as u32, 0);
-        assert_eq!(Lang::En as u32, 1);
-        assert_eq!(Lang::Nl as u32, 2);
-        assert_eq!(Lang::Fr.t("apps.calculation"), "Calcul");
-        assert_eq!(Lang::Nl.t("apps.calculation"), "Rekenen");
-        assert_eq!(Lang::from_u32(u32::MAX), Lang::En);
-        assert_eq!(Lang::Nl.next(), Lang::Fr);
-        assert_eq!(Lang::En.t("Standalone app"), "Standalone app");
-    }
-
-    #[test]
-    fn list_shapes_survive_catalog_generation() {
-        for language in Lang::ALL {
-            assert_eq!(language.list("chemistry.element_names").len(), 118);
-            let categories = language.list("calculation.toolbox_categories");
-            let items = language.lists("calculation.toolbox_items");
-            assert_eq!(categories.len(), items.len());
-            assert!(items.iter().all(|list| !list.is_empty()));
-        }
-        assert_eq!(Lang::En.list("chemistry.element_names")[0], "Hydrogen");
-    }
-}

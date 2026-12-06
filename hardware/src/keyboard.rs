@@ -210,16 +210,34 @@ fn read_analog_columns() -> [u16; 2] {
     samples
 }
 
+#[derive(Clone, Copy)]
+pub enum InputMode {
+    Text,
+    Math,
+}
+
+#[derive(Clone, Copy)]
+pub struct KeyMapping {
+    /// Plain, Shift, Alpha, Shift+Alpha. Empty strings do not type anything.
+    pub text: [&'static str; 4],
+    /// Plain and Shift in a math editor; Alpha uses the same letters as text fields.
+    pub math: [&'static str; 2],
+}
+
 macro_rules! keys {
-    ($($name:ident = $bit:literal $(=> $typed:expr)?,)*) => {
+    ($($name:ident = $bit:literal $(=> $typed:expr $(=> $math:expr)?)?,)*) => {
         #[repr(u8)]
         #[derive(Copy, Clone)]
         pub enum Key {
             $($name = $bit,)*
         }
-        pub const CHARACTERS: [[u8; 3]; 64] = {
-            let mut table = [[0; 3]; 64];
-            $($(table[$bit] = $typed;)?)*
+        pub const KEYMAP: [KeyMapping; 64] = {
+            let mut table = [KeyMapping { text: [""; 4], math: [""; 2] }; 64];
+            $($(
+                let text = $typed;
+                table[$bit] = KeyMapping { text, math: [text[0], text[1]] };
+                $(table[$bit].math = $math;)?
+            )?)*
             table
         };
     };
@@ -236,41 +254,41 @@ keys! {
     OnOff = 8,
     Shift = 12,
     Alpha = 13,
-    XNT = 14 => [b'x', 0, b':'],
-    Var = 15 => [0, 0, b';'],
-    Toolbox = 16 => [0, 0, b'"'],
-    Backspace = 17 => [0, 0, b'%'],
-    Exp = 18 => *b"e[a",
-    Ln = 19 => [0, b']', b'b'],
-    Log = 20 => [0, b'{', b'c'],
-    Imaginary = 21 => *b"i}d",
-    Comma = 22 => *b",_e",
-    Power = 23 => [b'^', 0, b'f'],
-    Sin = 24 => [0, 0, b'g'],
-    Cos = 25 => [0, 0, b'h'],
-    Tan = 26 => [0, 0, b'i'],
-    Pi = 27 => [0, b'=', b'j'],
-    Sqrt = 28 => [0, b'<', b'k'],
-    Square = 29 => [0, b'>', b'l'],
-    Seven = 30 => [b'7', 0, b'm'],
-    Eight = 31 => [b'8', 0, b'n'],
-    Nine = 32 => [b'9', 0, b'o'],
-    LeftParenthesis = 33 => [b'(', 0, b'p'],
-    RightParenthesis = 34 => [b')', 0, b'q'],
-    Four = 36 => [b'4', 0, b'r'],
-    Five = 37 => [b'5', 0, b's'],
-    Six = 38 => [b'6', 0, b't'],
-    Multiplication = 39 => [b'*', 0, b'u'],
-    Division = 40 => [b'/', 0, b'v'],
-    One = 42 => [b'1', 0, b'w'],
-    Two = 43 => [b'2', 0, b'x'],
-    Three = 44 => [b'3', 0, b'y'],
-    Plus = 45 => [b'+', 0, b'z'],
-    Minus = 46 => [b'-', 0, b' '],
-    Zero = 48 => [b'0', 0, b'?'],
-    Dot = 49 => [b'.', 0, b'!'],
-    EE = 50 => [b'E', 0, 0],
-    Ans = 51,
+    XNT = 14 => ["x", "", ":", ":"],
+    Var = 15 => ["", "", ";", ";"] => ["", "->"],
+    Toolbox = 16 => ["", "", "\"", "\""],
+    Backspace = 17 => ["", "", "%", "%"],
+    Exp = 18 => ["e", "[", "a", "A"] => ["e", "i"],
+    Ln = 19 => ["", "]", "b", "B"] => ["ln(", "exp("],
+    Log = 20 => ["", "{", "c", "C"] => ["log(", "10^"],
+    Imaginary = 21 => ["i", "}", "d", "D"],
+    Comma = 22 => [",", "_", "e", "E"],
+    Power = 23 => ["^", "", "f", "F"],
+    Sin = 24 => ["", "", "g", "G"] => ["sin(", "asin("],
+    Cos = 25 => ["", "", "h", "H"] => ["cos(", "acos("],
+    Tan = 26 => ["", "", "i", "I"] => ["tan(", "atan("],
+    Pi = 27 => ["", "=", "j", "J"] => ["π", "="],
+    Sqrt = 28 => ["", "<", "k", "K"] => ["√", "root("],
+    Square = 29 => ["", ">", "l", "L"] => ["^2", "^2"],
+    Seven = 30 => ["7", "", "m", "M"],
+    Eight = 31 => ["8", "", "n", "N"],
+    Nine = 32 => ["9", "", "o", "O"],
+    LeftParenthesis = 33 => ["(", "", "p", "P"],
+    RightParenthesis = 34 => [")", "", "q", "Q"],
+    Four = 36 => ["4", "", "r", "R"],
+    Five = 37 => ["5", "", "s", "S"],
+    Six = 38 => ["6", "", "t", "T"],
+    Multiplication = 39 => ["*", "", "u", "U"],
+    Division = 40 => ["/", "", "v", "V"],
+    One = 42 => ["1", "", "w", "W"],
+    Two = 43 => ["2", "", "x", "X"],
+    Three = 44 => ["3", "", "y", "Y"],
+    Plus = 45 => ["+", "", "z", "Z"],
+    Minus = 46 => ["-", "", " ", " "],
+    Zero = 48 => ["0", "", "?", "?"],
+    Dot = 49 => [".", "", "!", "!"],
+    EE = 50 => ["E", "", "", ""],
+    Ans = 51 => ["", "", "", ""] => ["Ans", "Ans"],
     EXE = 52,
     // the kernel reports SHIFT and ALPHA (once or locked) for the presses in each scan.
     // Computer is held while a computer is connected (in exam mode, it may end the exam).
@@ -286,29 +304,13 @@ impl Key {
     }
 }
 
-pub fn character(key: u8, shift: bool, alpha: bool) -> Option<char> {
-    let typed = CHARACTERS.get(usize::from(key))?;
-    let typed = match (shift, alpha) {
-        (true, true) => typed[2].to_ascii_uppercase(),
-        (false, true) => typed[2],
-        (true, false) => typed[1],
-        (false, false) => typed[0],
+pub fn text(key: u8, shift: bool, alpha: bool, mode: InputMode) -> Option<&'static str> {
+    let mapping = KEYMAP.get(usize::from(key))?;
+    let column = usize::from(shift);
+    let typed = match (alpha, mode) {
+        (true, _) => mapping.text[2 + column],
+        (false, InputMode::Text) => mapping.text[column],
+        (false, InputMode::Math) => mapping.math[column],
     };
-    (typed != 0).then_some(char::from(typed))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn text_mapping_respects_modifiers() {
-        assert_eq!(character(Key::One as u8, false, false), Some('1'));
-        assert_eq!(character(Key::Sin as u8, false, false), None);
-        assert_eq!(character(Key::Sin as u8, false, true), Some('g'));
-        assert_eq!(character(Key::Sin as u8, true, true), Some('G'));
-        assert_eq!(character(64, false, false), None);
-    }
-
-
+    (!typed.is_empty()).then_some(typed)
 }

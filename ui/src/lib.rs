@@ -272,8 +272,8 @@ library! {
         }
     }
 
-    fn character(key: u8, shift: bool, alpha: bool) -> Option<char> {
-        n0120_hardware::keyboard::character(key, shift, alpha)
+    fn key_text(key: u8, shift: bool, alpha: bool, mode: n0120_hardware::keyboard::InputMode) -> Option<&'static str> {
+        n0120_hardware::keyboard::text(key, shift, alpha, mode)
     }
 }
 

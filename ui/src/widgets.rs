@@ -2,7 +2,7 @@
 
 use crate::{Align, Font, Icon, Response, Theme, Ui};
 use alloc::string::String;
-use n0120_hardware::keyboard::Key;
+use n0120_hardware::keyboard::{InputMode, Key};
 
 pub struct Change<T>(pub Option<T>);
 
@@ -191,8 +191,8 @@ impl Ui {
             });
         });
         let mut next = String::from(value);
-        match response.focused.then(|| self.typed()).flatten() {
-            Some(typed) => next.push(typed),
+        match response.focused.then(|| self.typed(InputMode::Text)).flatten() {
+            Some(typed) => next.push_str(typed),
             None if response.focused && self.take(Key::Backspace) => _ = next.pop(),
             None => return Change(None),
         }

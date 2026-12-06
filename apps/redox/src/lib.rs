@@ -64,21 +64,14 @@ fn render_app(ui: &mut Ui, state: &mut State) {
         ui.set_focus(0);
     }
 
-    // Raccourcis clavier directs pour les symboles chimiques
-    if matches!(state.modal, Modal::None) {
-        if ui.take(Key::Plus) {
-            state.equation.push('+');
-            state.result = analyze_equation(&state.equation);
-        } else if ui.take(Key::Minus) {
-            state.equation.push('-');
-            state.result = analyze_equation(&state.equation);
-        } else if ui.take(Key::Power) {
-            state.equation.push('^');
-            state.result = analyze_equation(&state.equation);
-        } else if ui.take(Key::Pi) {
-            state.equation.push('=');
-            state.result = analyze_equation(&state.equation);
-        }
+    // Pi inserts an equation separator in this app.
+    if matches!(state.modal, Modal::None)
+        && !ui.held(Key::AlphaOn)
+        && !ui.held(Key::AlphaLock)
+        && ui.take(Key::Pi)
+    {
+        state.equation.push('=');
+        state.result = analyze_equation(&state.equation);
     }
 
     let s = Lang::current();

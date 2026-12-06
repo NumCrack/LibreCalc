@@ -15,7 +15,7 @@ use n0120_hardware::keyboard::Key;
 librecalc_abi::app!(
     "apps.units",
     main,
-    graphite_ui::app_icon(Icon::Sigma, EMERALD_600)
+    graphite_ui::app_icon(Icon::Ruler, EMERALD_600)
 );
 
 const PRESETS: [(&str, &str); 6] = [
@@ -39,18 +39,15 @@ enum Modal {
 
 struct State {
     expr: String,
-    cursor: usize,
     result: Result<EvalOutput, &'static str>,
     modal: Modal,
 }
 
 fn main() -> u32 {
     let initial = String::from("1m + 1km");
-    let len = initial.len();
     let mut state = State {
         result: evaluate(&initial),
         expr: initial,
-        cursor: len,
         modal: Modal::None,
     };
     graphite_ui::run(|ui| render_app(ui, &mut state))
@@ -66,37 +63,6 @@ fn render_app(ui: &mut Ui, state: &mut State) {
         ui.set_focus(0);
     }
 
-    // Édition avec curseur lorsque la modale est fermée
-    if matches!(state.modal, Modal::None) {
-        if ui.take(Key::Left) {
-            if state.cursor > 0 {
-                state.cursor -= 1;
-            }
-        } else if ui.take(Key::Right) {
-            if state.cursor < state.expr.len() {
-                state.cursor += 1;
-            }
-        } else if ui.take(Key::Backspace) {
-            if state.cursor > 0 {
-                state.cursor -= 1;
-                state.expr.remove(state.cursor);
-                state.result = evaluate(&state.expr);
-            }
-        } else if ui.take(Key::Plus) {
-            state.expr.insert(state.cursor, '+');
-            state.cursor += 1;
-            state.result = evaluate(&state.expr);
-        } else if ui.take(Key::Minus) {
-            state.expr.insert(state.cursor, '-');
-            state.cursor += 1;
-            state.result = evaluate(&state.expr);
-        } else if ui.take(Key::Power) {
-            state.expr.insert(state.cursor, '^');
-            state.cursor += 1;
-            state.result = evaluate(&state.expr);
-        }
-    }
-
     let s = Lang::current();
     let accent = ui.theme.accent;
     let secondary = ui.theme.secondary;
@@ -110,29 +76,9 @@ fn render_app(ui: &mut Ui, state: &mut State) {
         .padding(10, 4)
         .gap(8)
         .show(|ui| {
-            // 1. Champ de saisie avec curseur visuel '|'
-            let mut display_expr = state.expr.clone();
-            let pos = state.cursor.min(display_expr.len());
-            display_expr.insert(pos, '|');
-
-            ui.text_field(s.t("units.input_placeholder"), &display_expr)
+            ui.text_field(s.t("units.input_placeholder"), &state.expr)
                 .on_change(|next| {
-                    let cleaned: String = next.chars().filter(|&c| c != '|').collect();
-                    if cleaned.len() > state.expr.len() {
-                        // text_field a ajouté le nouveau caractère à la fin : on le déplace au curseur
-                        let added = &cleaned[state.expr.len()..];
-                        let insert_pos = state.cursor.min(state.expr.len());
-                        state.expr.insert_str(insert_pos, added);
-                        state.cursor = insert_pos + added.len();
-                    } else if cleaned.len() < state.expr.len() {
-                        // Backspace géré par text_field : on supprime avant le curseur
-                        if state.cursor > 0 {
-                            state.cursor -= 1;
-                            state.expr.remove(state.cursor);
-                        }
-                    } else {
-                        state.expr = cleaned;
-                    }
+                    state.expr = next;
                     state.result = evaluate(&state.expr);
                 });
 
@@ -261,20 +207,16 @@ fn render_modal(ui: &mut Ui, state: &mut State) {
 
     if clear_all {
         state.expr.clear();
-        state.cursor = 0;
         state.result = evaluate(&state.expr);
         state.modal = Modal::None;
         ui.set_focus(0);
     } else if let Some(preset) = picked_preset {
         state.expr = String::from(preset);
-        state.cursor = state.expr.len();
         state.result = evaluate(&state.expr);
         state.modal = Modal::None;
         ui.set_focus(0);
     } else if let Some(u) = picked_unit {
-        let pos = state.cursor.min(state.expr.len());
-        state.expr.insert_str(pos, u);
-        state.cursor = pos + u.len();
+        state.expr.push_str(u);
         state.result = evaluate(&state.expr);
         state.modal = Modal::None;
         ui.set_focus(0);
