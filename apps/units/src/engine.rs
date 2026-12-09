@@ -1,4 +1,4 @@
-use alloc::{format, string::String, vec, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 use librecalc_i18n::Lang;
 
 /// Exposants des 6 dimensions SI de base : [L (m), M (kg), T (s), I (A), Theta (K), N (mol)]
@@ -15,27 +15,15 @@ impl Dim {
     pub const N: Self = Self([0, 0, 0, 0, 0, 1]);
 
     pub fn mul(self, rhs: Self) -> Self {
-        let mut out = [0i8; 6];
-        for i in 0..6 {
-            out[i] = self.0[i].saturating_add(rhs.0[i]);
-        }
-        Self(out)
+        Self(core::array::from_fn(|i| self.0[i].saturating_add(rhs.0[i])))
     }
 
     pub fn div(self, rhs: Self) -> Self {
-        let mut out = [0i8; 6];
-        for i in 0..6 {
-            out[i] = self.0[i].saturating_sub(rhs.0[i]);
-        }
-        Self(out)
+        Self(core::array::from_fn(|i| self.0[i].saturating_sub(rhs.0[i])))
     }
 
     pub fn pow(self, exp: i8) -> Self {
-        let mut out = [0i8; 6];
-        for i in 0..6 {
-            out[i] = self.0[i].saturating_mul(exp);
-        }
-        Self(out)
+        Self(core::array::from_fn(|i| self.0[i].saturating_mul(exp)))
     }
 
     pub fn si_label(&self) -> String {
@@ -56,33 +44,47 @@ impl Dim {
     }
 
     pub fn name(&self) -> &'static str {
-        let index = match self.0 {
-            [0, 0, 0, 0, 0, 0] => 0,
-            [1, 0, 0, 0, 0, 0] => 1,
-            [2, 0, 0, 0, 0, 0] => 2,
-            [3, 0, 0, 0, 0, 0] => 3,
-            [0, 1, 0, 0, 0, 0] => 4,
-            [0, 0, 1, 0, 0, 0] => 5,
-            [0, 0, -1, 0, 0, 0] => 6,
-            [1, 0, -1, 0, 0, 0] => 7,
-            [1, 0, -2, 0, 0, 0] => 8,
-            [1, 1, -2, 0, 0, 0] => 9,
-            [-1, 1, -2, 0, 0, 0] => 10,
-            [2, 1, -2, 0, 0, 0] => 11,
-            [2, 1, -3, 0, 0, 0] => 12,
-            [0, 0, 1, 1, 0, 0] => 13,
-            [2, 1, -3, -1, 0, 0] => 14,
-            [2, 1, -3, -2, 0, 0] => 15,
-            [0, 0, 0, 0, 1, 0] => 16,
-            [0, 0, 0, 0, 0, 1] => 17,
-            [-3, 0, 0, 0, 0, 1] => 18,
-            [-3, 1, 0, 0, 0, 0] => 19,
-            [0, 1, 0, 0, 0, -1] => 20,
-            _ => 21,
-        };
+        let index = DIMENSIONS
+            .iter()
+            .position(|(dim, _)| dim == self)
+            .unwrap_or(DIMENSIONS.len());
         Lang::current().list("units.dimensions")[index]
     }
 }
+
+// Dimension order follows the translated units.dimensions list.
+const DIMENSIONS: &[(Dim, &[&str])] = &[
+    (Dim::NONE, &[]),
+    (Dim::L, &["mm", "cm", "m", "km", "in", "ft", "mi"]),
+    (Dim([2, 0, 0, 0, 0, 0]), &["mm2", "cm2", "m2", "km2"]),
+    (Dim([3, 0, 0, 0, 0, 0]), &["uL", "mL", "cL", "L", "m3"]),
+    (Dim::M, &["mg", "g", "kg", "t", "oz", "lb"]),
+    (Dim::T, &["ms", "s", "min", "h", "d"]),
+    (Dim([0, 0, -1, 0, 0, 0]), &[]),
+    (Dim([1, 0, -1, 0, 0, 0]), &["m/s", "km/h", "cm/s", "mi/h"]),
+    (Dim([1, 0, -2, 0, 0, 0]), &[]),
+    (Dim([1, 1, -2, 0, 0, 0]), &["mN", "N", "kN"]),
+    (
+        Dim([-1, 1, -2, 0, 0, 0]),
+        &["Pa", "hPa", "kPa", "bar", "atm", "mmHg"],
+    ),
+    (
+        Dim([2, 1, -2, 0, 0, 0]),
+        &["mJ", "J", "kJ", "cal", "kcal", "Wh", "kWh", "eV"],
+    ),
+    (Dim([2, 1, -3, 0, 0, 0]), &["mW", "W", "kW", "MW"]),
+    (Dim([0, 0, 1, 1, 0, 0]), &[]),
+    (Dim([2, 1, -3, -1, 0, 0]), &[]),
+    (Dim([2, 1, -3, -2, 0, 0]), &[]),
+    (Dim::THETA, &["K", "degC", "degF"]),
+    (Dim::N, &["nmol", "umol", "mmol", "mol"]),
+    (
+        Dim([-3, 0, 0, 0, 0, 1]),
+        &["mol.m-3", "mmol.L-1", "mol.L-1", "umol.mL-1"],
+    ),
+    (Dim([-3, 1, 0, 0, 0, 0]), &["g.L-1", "g.cm-3", "kg.m-3"]),
+    (Dim([0, 1, 0, 0, 0, -1]), &["g.mol-1", "kg.mol-1"]),
+];
 
 #[derive(Clone, Copy, Debug)]
 pub struct Quantity {
@@ -113,263 +115,63 @@ struct UnitDef {
     allow_prefix: bool,
 }
 
+const fn unit(sym: &'static str, factor: f64, dim: Dim, allow_prefix: bool) -> UnitDef {
+    UnitDef {
+        sym,
+        factor,
+        offset: 0.0,
+        dim,
+        allow_prefix,
+    }
+}
+
 const UNITS: &[UnitDef] = &[
     // Longueur
-    UnitDef {
-        sym: "m",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "in",
-        factor: 0.0254,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "ft",
-        factor: 0.3048,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "yd",
-        factor: 0.9144,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "mi",
-        factor: 1609.344,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "au",
-        factor: 1.495978707e11,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "ly",
-        factor: 9.46073047258e15,
-        offset: 0.0,
-        dim: Dim::L,
-        allow_prefix: false,
-    },
+    unit("m", 1.0, Dim::L, true),
+    unit("in", 0.0254, Dim::L, false),
+    unit("ft", 0.3048, Dim::L, false),
+    unit("yd", 0.9144, Dim::L, false),
+    unit("mi", 1609.344, Dim::L, false),
+    unit("au", 1.495978707e11, Dim::L, false),
+    unit("ly", 9.46073047258e15, Dim::L, false),
     // Volume
-    UnitDef {
-        sym: "L",
-        factor: 1e-3,
-        offset: 0.0,
-        dim: Dim([3, 0, 0, 0, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "l",
-        factor: 1e-3,
-        offset: 0.0,
-        dim: Dim([3, 0, 0, 0, 0, 0]),
-        allow_prefix: true,
-    },
+    unit("L", 1e-3, Dim([3, 0, 0, 0, 0, 0]), true),
+    unit("l", 1e-3, Dim([3, 0, 0, 0, 0, 0]), true),
     // Masse
-    UnitDef {
-        sym: "g",
-        factor: 1e-3,
-        offset: 0.0,
-        dim: Dim::M,
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "t",
-        factor: 1000.0,
-        offset: 0.0,
-        dim: Dim::M,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "lb",
-        factor: 0.45359237,
-        offset: 0.0,
-        dim: Dim::M,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "oz",
-        factor: 0.028349523125,
-        offset: 0.0,
-        dim: Dim::M,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "u",
-        factor: 1.6605390666e-27,
-        offset: 0.0,
-        dim: Dim::M,
-        allow_prefix: false,
-    },
+    unit("g", 1e-3, Dim::M, true),
+    unit("t", 1000.0, Dim::M, false),
+    unit("lb", 0.45359237, Dim::M, false),
+    unit("oz", 0.028349523125, Dim::M, false),
+    unit("u", 1.6605390666e-27, Dim::M, false),
     // Temps
-    UnitDef {
-        sym: "s",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim::T,
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "min",
-        factor: 60.0,
-        offset: 0.0,
-        dim: Dim::T,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "h",
-        factor: 3600.0,
-        offset: 0.0,
-        dim: Dim::T,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "d",
-        factor: 86400.0,
-        offset: 0.0,
-        dim: Dim::T,
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "j",
-        factor: 86400.0,
-        offset: 0.0,
-        dim: Dim::T,
-        allow_prefix: false,
-    },
+    unit("s", 1.0, Dim::T, true),
+    unit("min", 60.0, Dim::T, false),
+    unit("h", 3600.0, Dim::T, false),
+    unit("d", 86400.0, Dim::T, false),
+    unit("j", 86400.0, Dim::T, false),
     // Frequence
-    UnitDef {
-        sym: "Hz",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([0, 0, -1, 0, 0, 0]),
-        allow_prefix: true,
-    },
+    unit("Hz", 1.0, Dim([0, 0, -1, 0, 0, 0]), true),
     // Force
-    UnitDef {
-        sym: "N",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([1, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
+    unit("N", 1.0, Dim([1, 1, -2, 0, 0, 0]), true),
     // Pression
-    UnitDef {
-        sym: "Pa",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([-1, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "bar",
-        factor: 1e5,
-        offset: 0.0,
-        dim: Dim([-1, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "atm",
-        factor: 101325.0,
-        offset: 0.0,
-        dim: Dim([-1, 1, -2, 0, 0, 0]),
-        allow_prefix: false,
-    },
-    UnitDef {
-        sym: "mmHg",
-        factor: 133.322387415,
-        offset: 0.0,
-        dim: Dim([-1, 1, -2, 0, 0, 0]),
-        allow_prefix: false,
-    },
+    unit("Pa", 1.0, Dim([-1, 1, -2, 0, 0, 0]), true),
+    unit("bar", 1e5, Dim([-1, 1, -2, 0, 0, 0]), true),
+    unit("atm", 101325.0, Dim([-1, 1, -2, 0, 0, 0]), false),
+    unit("mmHg", 133.322387415, Dim([-1, 1, -2, 0, 0, 0]), false),
     // Energie
-    UnitDef {
-        sym: "J",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([2, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "cal",
-        factor: 4.184,
-        offset: 0.0,
-        dim: Dim([2, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "Wh",
-        factor: 3600.0,
-        offset: 0.0,
-        dim: Dim([2, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "eV",
-        factor: 1.602176634e-19,
-        offset: 0.0,
-        dim: Dim([2, 1, -2, 0, 0, 0]),
-        allow_prefix: true,
-    },
+    unit("J", 1.0, Dim([2, 1, -2, 0, 0, 0]), true),
+    unit("cal", 4.184, Dim([2, 1, -2, 0, 0, 0]), true),
+    unit("Wh", 3600.0, Dim([2, 1, -2, 0, 0, 0]), true),
+    unit("eV", 1.602176634e-19, Dim([2, 1, -2, 0, 0, 0]), true),
     // Puissance
-    UnitDef {
-        sym: "W",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([2, 1, -3, 0, 0, 0]),
-        allow_prefix: true,
-    },
+    unit("W", 1.0, Dim([2, 1, -3, 0, 0, 0]), true),
     // Electricite
-    UnitDef {
-        sym: "A",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim::I,
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "C",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([0, 0, 1, 1, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "V",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([2, 1, -3, -1, 0, 0]),
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "Ohm",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim([2, 1, -3, -2, 0, 0]),
-        allow_prefix: true,
-    },
+    unit("A", 1.0, Dim::I, true),
+    unit("C", 1.0, Dim([0, 0, 1, 1, 0, 0]), true),
+    unit("V", 1.0, Dim([2, 1, -3, -1, 0, 0]), true),
+    unit("Ohm", 1.0, Dim([2, 1, -3, -2, 0, 0]), true),
     // Temperature
-    UnitDef {
-        sym: "K",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim::THETA,
-        allow_prefix: false,
-    },
+    unit("K", 1.0, Dim::THETA, false),
     UnitDef {
         sym: "degC",
         factor: 1.0,
@@ -385,20 +187,8 @@ const UNITS: &[UnitDef] = &[
         allow_prefix: false,
     },
     // Quantite de matiere & Chimie
-    UnitDef {
-        sym: "mol",
-        factor: 1.0,
-        offset: 0.0,
-        dim: Dim::N,
-        allow_prefix: true,
-    },
-    UnitDef {
-        sym: "M",
-        factor: 1000.0,
-        offset: 0.0,
-        dim: Dim([-3, 0, 0, 0, 0, 1]),
-        allow_prefix: true,
-    },
+    unit("mol", 1.0, Dim::N, true),
+    unit("M", 1000.0, Dim([-3, 0, 0, 0, 0, 1]), true),
 ];
 
 const PREFIXES: &[(&str, f64)] = &[
@@ -447,9 +237,10 @@ pub fn parse_unit_expr(raw: &str) -> Result<(f64, f64, Dim), &'static str> {
 
     // Cas special temperature avec decalage affine (degC, degF)
     if let Some((fac, off, dim)) = lookup_single_unit(s)
-        && off != 0.0 {
-            return Ok((fac, off, dim));
-        }
+        && off != 0.0
+    {
+        return Ok((fac, off, dim));
+    }
 
     let mut total_factor = 1.0;
     let mut total_dim = Dim::NONE;
@@ -531,7 +322,7 @@ fn powi_f64(base: f64, exp: i8) -> f64 {
 
 // --- Lexer & Parseur d'expressions arithmetiques avec unites ---
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 enum Tok {
     Num(f64),
     Unit(String),
@@ -553,56 +344,40 @@ fn tokenize(expr: &str) -> Result<Vec<Tok>, &'static str> {
             i += 1;
             continue;
         }
-        match b[i] {
-            b'+' => {
-                out.push(Tok::Plus);
-                i += 1;
-            }
-            b'-' => {
-                out.push(Tok::Minus);
-                i += 1;
-            }
-            b'*' => {
-                out.push(Tok::Star);
-                i += 1;
-            }
-            b'/' => {
-                out.push(Tok::Slash);
-                i += 1;
-            }
-            b'(' => {
-                out.push(Tok::LParen);
-                i += 1;
-            }
-            b')' => {
-                out.push(Tok::RParen);
-                i += 1;
-            }
+        let start = i;
+        let character = b[i];
+        i += 1;
+        let token = match character {
+            b'+' => Tok::Plus,
+            b'-' => Tok::Minus,
+            b'*' => Tok::Star,
+            b'/' => Tok::Slash,
+            b'(' => Tok::LParen,
+            b')' => Tok::RParen,
             c if c.is_ascii_digit() || c == b'.' => {
-                let start = i;
                 while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
                     i += 1;
                 }
-                if i < b.len() && (b[i] == b'e' || b[i] == b'E')
+                if i < b.len()
+                    && (b[i] == b'e' || b[i] == b'E')
                     && i + 1 < b.len()
-                        && (b[i + 1].is_ascii_digit() || b[i + 1] == b'+' || b[i + 1] == b'-')
-                    {
+                    && (b[i + 1].is_ascii_digit() || b[i + 1] == b'+' || b[i + 1] == b'-')
+                {
+                    i += 1;
+                    if b[i] == b'+' || b[i] == b'-' {
                         i += 1;
-                        if b[i] == b'+' || b[i] == b'-' {
-                            i += 1;
-                        }
-                        while i < b.len() && b[i].is_ascii_digit() {
-                            i += 1;
-                        }
                     }
+                    while i < b.len() && b[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                }
                 let val: f64 = expr[start..i]
                     .parse()
                     .map_err(|_| Lang::current().t("units.invalid_number"))?;
-                out.push(Tok::Num(val));
+                Tok::Num(val)
             }
             c if c.is_ascii_alphabetic() => {
                 // Lit un bloc d'unite complet (ex: "mol.L-1", "km/h", "m.s^-2", "cm3")
-                let start = i;
                 while i < b.len() {
                     let ch = b[i];
                     if ch.is_ascii_alphabetic() || ch == b'.' || ch == b'^' {
@@ -642,10 +417,11 @@ fn tokenize(expr: &str) -> Result<Vec<Tok>, &'static str> {
                         break;
                     }
                 }
-                out.push(Tok::Unit(String::from(&expr[start..i])));
+                Tok::Unit(String::from(&expr[start..i]))
             }
             _ => return Err(Lang::current().t("units.unknown_character")),
-        }
+        };
+        out.push(token);
     }
     Ok(out)
 }
@@ -655,128 +431,115 @@ struct Parser<'a> {
     pos: usize,
 }
 
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     fn peek(&self) -> Option<&Tok> {
         self.toks.get(self.pos)
     }
 
     fn parse_expr(&mut self) -> Result<Quantity, &'static str> {
         let mut left = self.parse_term()?;
-        while let Some(tok) = self.peek() {
-            match tok {
-                Tok::Plus => {
-                    self.pos += 1;
-                    let right = self.parse_term()?;
-                    if left.dim != right.dim {
-                        return Err(Lang::current().t("units.incompatible_add"));
-                    }
-                    left.val += right.val;
-                }
-                Tok::Minus => {
-                    self.pos += 1;
-                    let right = self.parse_term()?;
-                    if left.dim != right.dim {
-                        return Err(Lang::current().t("units.incompatible_sub"));
-                    }
-                    left.val -= right.val;
-                }
-                _ => break,
+        while let Some(tok @ (Tok::Plus | Tok::Minus)) = self.peek() {
+            let subtract = matches!(tok, Tok::Minus);
+            self.pos += 1;
+            let right = self.parse_term()?;
+            if left.dim != right.dim {
+                return Err(Lang::current().t(if subtract {
+                    "units.incompatible_sub"
+                } else {
+                    "units.incompatible_add"
+                }));
             }
+            left.val = if subtract {
+                left.val - right.val
+            } else {
+                left.val + right.val
+            };
         }
         Ok(left)
     }
 
     fn parse_term(&mut self) -> Result<Quantity, &'static str> {
         let mut left = self.parse_unary()?;
-        while let Some(tok) = self.peek() {
-            match tok {
-                Tok::Star => {
-                    self.pos += 1;
-                    let right = self.parse_unary()?;
-                    left = Quantity {
-                        val: left.val * right.val,
-                        dim: left.dim.mul(right.dim),
-                    };
-                }
-                Tok::Slash => {
-                    self.pos += 1;
-                    let right = self.parse_unary()?;
-                    if right.val == 0.0 {
-                        return Err(Lang::current().t("units.division_by_zero"));
-                    }
-                    left = Quantity {
-                        val: left.val / right.val,
-                        dim: left.dim.div(right.dim),
-                    };
-                }
-                _ => break,
+        while let Some(tok @ (Tok::Star | Tok::Slash)) = self.peek() {
+            let divide = matches!(tok, Tok::Slash);
+            self.pos += 1;
+            let right = self.parse_unary()?;
+            if divide && right.val == 0.0 {
+                return Err(Lang::current().t("units.division_by_zero"));
             }
+            left = Quantity {
+                val: if divide {
+                    left.val / right.val
+                } else {
+                    left.val * right.val
+                },
+                dim: if divide {
+                    left.dim.div(right.dim)
+                } else {
+                    left.dim.mul(right.dim)
+                },
+            };
         }
         Ok(left)
     }
 
     fn parse_unary(&mut self) -> Result<Quantity, &'static str> {
-        if let Some(Tok::Minus) = self.peek() {
-            self.pos += 1;
-            let mut q = self.parse_primary()?;
-            q.val = -q.val;
-            return Ok(q);
-        }
-        if let Some(Tok::Plus) = self.peek() {
+        let negative = matches!(self.peek(), Some(Tok::Minus));
+        if negative || matches!(self.peek(), Some(Tok::Plus)) {
             self.pos += 1;
         }
-        self.parse_primary()
+        let mut quantity = self.parse_primary()?;
+        if negative {
+            quantity.val = -quantity.val;
+        }
+        Ok(quantity)
     }
 
     fn parse_primary(&mut self) -> Result<Quantity, &'static str> {
-        match self.peek().cloned() {
+        let (mut quantity, affine) = match self.toks.get(self.pos) {
             Some(Tok::Num(n)) => {
+                let n = *n;
                 self.pos += 1;
-                // Unité implicite collée juste après un nombre : "1.8 mol.L-1" ou "1km"
-                if let Some(Tok::Unit(u_str)) = self.peek().cloned() {
-                    self.pos += 1;
-                    let (fac, off, dim) = parse_unit_expr(&u_str)?;
-                    let si_val = if off != 0.0 { n * fac + off } else { n * fac };
-                    Ok(Quantity { val: si_val, dim })
-                } else {
-                    Ok(Quantity {
+                (
+                    Quantity {
                         val: n,
                         dim: Dim::NONE,
-                    })
-                }
+                    },
+                    true,
+                )
             }
-            Some(Tok::Unit(u_str)) => {
-                self.pos += 1;
-                let (fac, off, dim) = parse_unit_expr(&u_str)?;
-                let si_val = if off != 0.0 { fac + off } else { fac };
-                Ok(Quantity { val: si_val, dim })
-            }
+            Some(Tok::Unit(_)) => (
+                Quantity {
+                    val: 1.0,
+                    dim: Dim::NONE,
+                },
+                true,
+            ),
             Some(Tok::LParen) => {
                 self.pos += 1;
                 let inner = self.parse_expr()?;
-                match self.peek() {
-                    Some(Tok::RParen) => {
-                        self.pos += 1;
-                        // Unité éventuelle après parenthèse : "(1 + 2) km"
-                        if let Some(Tok::Unit(u_str)) = self.peek().cloned() {
-                            self.pos += 1;
-                            let (fac, off, dim) = parse_unit_expr(&u_str)?;
-                            if off != 0.0 {
-                                return Err(Lang::current().t("units.temperature"));
-                            }
-                            Ok(Quantity {
-                                val: inner.val * fac,
-                                dim: inner.dim.mul(dim),
-                            })
-                        } else {
-                            Ok(inner)
-                        }
-                    }
-                    _ => Err(Lang::current().t("units.unclosed")),
+                if !matches!(self.peek(), Some(Tok::RParen)) {
+                    return Err(Lang::current().t("units.unclosed"));
                 }
+                self.pos += 1;
+                (inner, false)
             }
-            _ => Err(Lang::current().t("units.invalid_expression")),
+            _ => return Err(Lang::current().t("units.invalid_expression")),
+        };
+        if let Some(Tok::Unit(unit)) = self.toks.get(self.pos) {
+            self.pos += 1;
+            let (factor, offset, dim) = parse_unit_expr(unit)?;
+            if !affine && offset != 0.0 {
+                return Err(Lang::current().t("units.temperature"));
+            }
+            quantity.val = if offset != 0.0 {
+                quantity.val * factor + offset
+            } else {
+                quantity.val * factor
+            };
+            quantity.dim = quantity.dim.mul(dim);
         }
+        Ok(quantity)
     }
 }
 
@@ -786,16 +549,13 @@ pub fn evaluate(input: &str) -> Result<EvalOutput, &'static str> {
         return Err(Lang::current().t("units.empty"));
     }
 
-    // Decoupe eventuelle sur "->" ou " in " ou " en "
-    let (expr_part, target_part) = if let Some(pos) = trimmed.find("->") {
-        (&trimmed[..pos], Some(trimmed[pos + 2..].trim()))
-    } else if let Some(pos) = trimmed.find(" in ") {
-        (&trimmed[..pos], Some(trimmed[pos + 4..].trim()))
-    } else if let Some(pos) = trimmed.find(" en ") {
-        (&trimmed[..pos], Some(trimmed[pos + 4..].trim()))
-    } else {
-        (trimmed, None)
-    };
+    let (expr_part, target_part) = trimmed
+        .split_once("->")
+        .or_else(|| trimmed.split_once(" in "))
+        .or_else(|| trimmed.split_once(" en "))
+        .map_or((trimmed, None), |(expr, target)| {
+            (expr, Some(target.trim()))
+        });
 
     let toks = tokenize(expr_part)?;
     if toks.is_empty() {
@@ -810,27 +570,24 @@ pub fn evaluate(input: &str) -> Result<EvalOutput, &'static str> {
         return Err(Lang::current().t("units.unexpected"));
     }
 
-    let explicit_target = if let Some(t_str) = target_part {
-        if t_str.is_empty() {
-            None
-        } else {
-            let (fac, off, t_dim) = parse_unit_expr(t_str)?;
-            if t_dim != qty.dim {
+    let explicit_target = target_part
+        .filter(|target| !target.is_empty())
+        .map(|target| {
+            let (factor, offset, dim) = parse_unit_expr(target)?;
+            if dim != qty.dim {
                 return Err(Lang::current().t("units.incompatible_target"));
             }
-            let converted = if off != 0.0 {
-                (qty.val - off) / fac
+            let converted = if offset != 0.0 {
+                (qty.val - offset) / factor
             } else {
-                qty.val / fac
+                qty.val / factor
             };
-            Some(ConversionItem {
-                unit_label: String::from(t_str),
+            Ok(ConversionItem {
+                unit_label: String::from(target),
                 formatted_val: format_f64(converted),
             })
-        }
-    } else {
-        None
-    };
+        })
+        .transpose()?;
 
     let suggestions = build_suggestions(qty);
 
@@ -844,24 +601,10 @@ pub fn evaluate(input: &str) -> Result<EvalOutput, &'static str> {
 }
 
 fn build_suggestions(qty: Quantity) -> Vec<ConversionItem> {
-    let candidates: &[&str] = match qty.dim.0 {
-        [1, 0, 0, 0, 0, 0] => &["mm", "cm", "m", "km", "in", "ft", "mi"],
-        [2, 0, 0, 0, 0, 0] => &["mm2", "cm2", "m2", "km2"],
-        [3, 0, 0, 0, 0, 0] => &["uL", "mL", "cL", "L", "m3"],
-        [0, 1, 0, 0, 0, 0] => &["mg", "g", "kg", "t", "oz", "lb"],
-        [0, 0, 1, 0, 0, 0] => &["ms", "s", "min", "h", "d"],
-        [1, 0, -1, 0, 0, 0] => &["m/s", "km/h", "cm/s", "mi/h"],
-        [1, 1, -2, 0, 0, 0] => &["mN", "N", "kN"],
-        [-1, 1, -2, 0, 0, 0] => &["Pa", "hPa", "kPa", "bar", "atm", "mmHg"],
-        [2, 1, -2, 0, 0, 0] => &["mJ", "J", "kJ", "cal", "kcal", "Wh", "kWh", "eV"],
-        [2, 1, -3, 0, 0, 0] => &["mW", "W", "kW", "MW"],
-        [0, 0, 0, 0, 1, 0] => &["K", "degC", "degF"],
-        [0, 0, 0, 0, 0, 1] => &["nmol", "umol", "mmol", "mol"],
-        [-3, 0, 0, 0, 0, 1] => &["mol.m-3", "mmol.L-1", "mol.L-1", "umol.mL-1"],
-        [-3, 1, 0, 0, 0, 0] => &["g.L-1", "g.cm-3", "kg.m-3"],
-        [0, 1, 0, 0, 0, -1] => &["g.mol-1", "kg.mol-1"],
-        _ => &[],
-    };
+    let candidates: &[&str] = DIMENSIONS
+        .iter()
+        .find(|(dim, _)| *dim == qty.dim)
+        .map_or(&[], |(_, units)| *units);
 
     let mut out = Vec::new();
     for &u in candidates {
@@ -929,17 +672,11 @@ pub fn format_f64(x: f64) -> String {
     }
 }
 
-fn trim_zeros(mut val: u64, width: usize) -> String {
+fn trim_zeros(val: u64, width: usize) -> String {
     if val == 0 {
         return String::new();
     }
-    let mut buf = vec![b'0'; width];
-    for i in (0..width).rev() {
-        buf[i] = b'0' + (val % 10) as u8;
-        val /= 10;
-    }
-    while buf.last() == Some(&b'0') {
-        buf.pop();
-    }
-    String::from_utf8(buf).unwrap_or_default()
+    let mut buf = format!("{val:0width$}");
+    buf.truncate(buf.trim_end_matches('0').len());
+    buf
 }

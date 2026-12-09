@@ -9,7 +9,7 @@ mod epsilon_compat;
 
 use core::{
     fmt::Write,
-    ptr::{read_volatile, write_volatile},
+    ptr::read_volatile,
 };
 use cortex_m_rt::entry;
 use embedded_graphics::{
@@ -55,7 +55,7 @@ fn main() -> ! {
     }
     unsafe {
         let vectors = &raw mut __ram_vectors;
-        core::ptr::copy_nonoverlapping(&raw const __vector_table, vectors, 0x400 / 4);
+        core::ptr::copy_nonoverlapping(&raw const __vector_table, vectors, n0120_hardware::VECTOR_TABLE_SIZE as usize / 4);
         core::ptr::write_volatile(0xE000_ED08 as *mut u32, vectors as u32); // VTOR
         core::arch::asm!("dsb sy", "isb sy", options(nostack));
     }
@@ -80,8 +80,8 @@ fn main() -> ! {
     backlight.set_level(Backlight::MAX_LEVEL);
     led.set_color(Rgb565::BLACK);
 
-    if let Some(slot) = (0..2).find(|&slot| boot::exam_mode(slot)) {
-        let _ = boot::boot_slot(boot::SLOTS[slot]);
+    if let Some(slot) = (0..boot::SLOT_STARTS.len()).find(|&slot| boot::exam_mode(slot)) {
+        let _ = boot::boot_slot(boot::SLOT_STARTS[slot]);
     }
 
     let mut style = MonoTextStyle::new(&FONT_9X18, Rgb565::WHITE);
@@ -181,33 +181,7 @@ fn main() -> ! {
                             && !clocks.pll3rdy().bit()
                     }));
 
-                    unsafe {
-                        core::arch::asm!("cpsid i", options(nomem, nostack, preserves_flags));
-                        write_volatile(0xE000_E010 as *mut u32, 0); // SysTick CTRL
-                        write_volatile(0xE000_E014 as *mut u32, 0); // SysTick LOAD
-                        write_volatile(0xE000_E018 as *mut u32, 0); // SysTick VAL
-                        write_volatile(0xE000_ED04 as *mut u32, (1 << 25) | (1 << 27));
-                        for bank in 0..8 {
-                            write_volatile((0xE000_E180usize + bank * 4) as *mut u32, u32::MAX);
-                            write_volatile((0xE000_E280usize + bank * 4) as *mut u32, u32::MAX);
-                        }
-                        write_volatile(0xE000_ED94 as *mut u32, 0); // MPU CTRL
-                        write_volatile(0xE000_ED08 as *mut u32, ROM); // VTOR
-                        core::arch::asm!("dsb sy", "isb sy", options(nomem, nostack));
-                        core::arch::asm!(
-                            "msr BASEPRI, r2",
-                            "msr FAULTMASK, r2",
-                            "msr CONTROL, r2",
-                            "isb sy",
-                            "msr MSP, {stack}",
-                            "cpsie i",
-                            "bx {reset}",
-                            stack = in(reg) stack,
-                            reset = in(reg) reset,
-                            in("r2") 0u32,
-                            options(noreturn),
-                        );
-                    }
+                    unsafe { boot::jump(stack, reset, Some(ROM)) };
                 }
                 dfu::run(&mut display);
             }
@@ -226,7 +200,7 @@ fn main() -> ! {
                 if selected == 4 {
                     let id = unsafe { &*DBGMCU::ptr() }.idc().read();
                     let (dev, rev) = (id.dev_id().bits(), id.rev_id().bits());
-                    let [a, b, c] = unsafe { read_volatile(0x1FF1_E800 as *const [u32; 3]) };
+                    let [a, b, c] = unsafe { read_volatile(n0120_hardware::HWID as *const [u32; 3]) };
                     let flash_kb = unsafe { read_volatile(0x1FF1_E880 as *const u16) };
                     let external_mb = (EXTERNAL_FLASH_END - EXTERNAL_FLASH_START) >> 20;
                     let version = env!("CARGO_PKG_VERSION");
@@ -277,7 +251,7 @@ fn main() -> ! {
                     writeln!(log, "Boot slot {}", if selected == 0 { "A" } else { "B" }).unwrap();
                     writeln!(log, "Preparing external flash...").unwrap();
                     writeln!(log, "Checking entry at +0x20...").unwrap();
-                    let error = boot::boot_slot(boot::SLOTS[selected]).unwrap_err();
+                    let error = boot::boot_slot(boot::SLOT_STARTS[selected]).unwrap_err();
                     writeln!(log, "ERROR: {error}").unwrap();
                 }
                 writeln!(log, "Press BACK to go back").unwrap();

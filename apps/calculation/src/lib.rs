@@ -113,13 +113,13 @@ fn main() -> u32 {
             if shift {
                 input.home(false)
             } else {
-                input.left()
+                input.horizontal(false)
             }
         } else if ui.take(Key::Right) {
             if shift {
                 input.home(true)
             } else {
-                input.right()
+                input.horizontal(true)
             }
         } else if ui.take(Key::Up) {
             // Up and Down move in the expression, then in the history.
@@ -172,7 +172,7 @@ fn main() -> u32 {
                 } else {
                     input.type_str(typed);
                     if typed == "^2" {
-                        input.right();
+                        input.horizontal(true);
                     }
                 }
             }
@@ -306,7 +306,7 @@ fn main() -> u32 {
             Menu::Toolbox => ui
                 .menu(
                     s.t("calculation.toolbox"),
-                    &s.list("calculation.toolbox_categories"),
+                    s.list("calculation.toolbox_categories"),
                 )
                 .on_change(|picked| {
                     menu = picked.map_or(Menu::None, Menu::Category);
@@ -325,7 +325,7 @@ fn main() -> u32 {
                             .map_or("", |start| &snippet[start..])
                             .chars()
                         {
-                            input.left();
+                            input.horizontal(false);
                         }
                     }
                 }),

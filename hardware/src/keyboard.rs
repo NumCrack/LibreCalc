@@ -14,14 +14,11 @@ use crate::{
 };
 
 pub const KEYBOARD_ROWS: [u8; 9] = [1, 0, 2, 3, 6, 7, 8, 10, 15];
+pub const KEYBOARD_COLUMNS: [[u8; 6]; 2] = [[1, 2, 3, 4, 5, 6], [1, 9, 11, 4, 5, 6]];
 static REVISED: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn keyboard_columns() -> [u8; 6] {
-    if REVISED.load(Ordering::Relaxed) {
-        [1, 9, 11, 4, 5, 6]
-    } else {
-        [1, 2, 3, 4, 5, 6]
-    }
+    KEYBOARD_COLUMNS[usize::from(REVISED.load(Ordering::Relaxed))]
 }
 
 pub fn initialize_keyboard() {

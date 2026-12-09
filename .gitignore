@@ -1,6 +1,5 @@
 /build/
 /target/
-/emulator/state/
 __pycache__/
 *.py[cod]
 *.gpr

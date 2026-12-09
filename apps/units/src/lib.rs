@@ -8,8 +8,8 @@ extern crate alloc;
 mod engine;
 
 use alloc::string::String;
-use engine::{EvalOutput, evaluate};
-use graphite_ui::{Align, Font, Icon, Ui, color::*};
+use engine::evaluate;
+use graphite_ui::{Align, Font, Icon, color::*};
 use n0120_hardware::keyboard::Key;
 
 librecalc_abi::app!(
@@ -18,13 +18,13 @@ librecalc_abi::app!(
     graphite_ui::app_icon(Icon::Ruler, EMERALD_600)
 );
 
-const PRESETS: [(&str, &str); 6] = [
-    ("1m + 1km", "1m + 1km"),
-    ("1.8 mol.L-1 -> mmol.mL-1", "1.8 mol.L-1 -> mmol.mL-1"),
-    ("1.8 mol.L-1 * 500 mL", "1.8 mol.L-1 * 500 mL"),
-    ("100 km/h -> m/s", "100 km/h -> m/s"),
-    ("25 degC -> K", "25 degC -> K"),
-    ("2h + 45min -> s", "2h + 45min -> s"),
+const PRESETS: [&str; 6] = [
+    "1m + 1km",
+    "1.8 mol.L-1 -> mmol.mL-1",
+    "1.8 mol.L-1 * 500 mL",
+    "100 km/h -> m/s",
+    "25 degC -> K",
+    "2h + 45min -> s",
 ];
 
 const QUICK_UNITS: [&str; 22] = [
@@ -32,196 +32,152 @@ const QUICK_UNITS: [&str; 22] = [
     "mmol.L-1", "km/h", "m/s", "Pa", "bar", "J", "degC",
 ];
 
-enum Modal {
-    None,
-    Toolbox,
-}
-
-struct State {
-    expr: String,
-    result: Result<EvalOutput, &'static str>,
-    modal: Modal,
-}
-
 fn main() -> u32 {
-    let initial = String::from("1m + 1km");
-    let mut state = State {
-        result: evaluate(&initial),
-        expr: initial,
-        modal: Modal::None,
-    };
-    graphite_ui::run(|ui| render_app(ui, &mut state))
-}
+    let mut expr = String::from("1m + 1km");
+    let mut result = evaluate(&expr);
+    let mut toolbox_open = false;
+    graphite_ui::run(|ui| {
+        if !toolbox_open && ui.pressed(Key::Back) {
+            ui.exit(0);
+        }
 
-fn render_app(ui: &mut Ui, state: &mut State) {
-    if matches!(state.modal, Modal::None) && ui.pressed(Key::Back) {
-        ui.exit(0);
-    }
+        if !toolbox_open && ui.take(Key::Toolbox) {
+            toolbox_open = true;
+            ui.set_focus(0);
+        }
 
-    if matches!(state.modal, Modal::None) && ui.take(Key::Toolbox) {
-        state.modal = Modal::Toolbox;
-        ui.set_focus(0);
-    }
+        let s = Lang::current();
+        let accent = ui.theme.accent;
+        let secondary = ui.theme.secondary;
+        let surface = ui.theme.surface;
 
-    let s = Lang::current();
-    let accent = ui.theme.accent;
-    let secondary = ui.theme.secondary;
-    let surface = ui.theme.surface;
+        ui.status_bar(s.t("apps.units"));
 
-    ui.status_bar(s.t("apps.units"));
-
-    ui.column()
-        .scroll()
-        .grow(1)
-        .padding(10, 4)
-        .gap(8)
-        .show(|ui| {
-            ui.text_field(s.t("units.input_placeholder"), &state.expr)
-                .on_change(|next| {
-                    state.expr = next;
-                    state.result = evaluate(&state.expr);
-                });
-
-            // 2. Bouton Toolbox
-            ui.list_row(Icon::Pencil, s.t("units.insert"), "Toolbox")
-                .on_click(|| {
-                    state.modal = Modal::Toolbox;
-                    ui.set_focus(0);
-                });
-
-            // 3. Resultats
-            match &state.result {
-                Ok(out) => {
-                    if let Some(target) = &out.explicit_target {
-                        section_card(ui, s.t("units.requested"), VIOLET_500, |ui| {
-                            ui.row().gap(6).align(Align::Center).show(|ui| {
-                                ui.text(&target.formatted_val)
-                                    .font(Font::TitleStrong)
-                                    .color(accent);
-                                ui.text(&target.unit_label).font(Font::BodyStrong);
-                            });
-                        });
-                    }
-
-                    section_card(ui, out.dim_name, EMERALD_600, |ui| {
-                        ui.row().gap(6).align(Align::Center).show(|ui| {
-                            ui.text(&out.si_value).font(Font::BodyStrong);
-                            ui.text(&out.si_unit)
-                                .font(Font::SmallStrong)
-                                .color(secondary);
-                            ui.text("(SI)").font(Font::Small).color(secondary);
-                        });
+        ui.column()
+            .scroll()
+            .grow(1)
+            .padding(10, 4)
+            .gap(8)
+            .show(|ui| {
+                ui.text_field(s.t("units.input_placeholder"), &expr)
+                    .on_change(|next| {
+                        expr = next;
+                        result = evaluate(&expr);
                     });
 
-                    if !out.suggestions.is_empty() {
-                        section_card(ui, s.t("units.common"), accent, |ui| {
-                            for item in &out.suggestions {
+                ui.list_row(Icon::Pencil, s.t("units.insert"), "Toolbox")
+                    .on_click(|| {
+                        toolbox_open = true;
+                        ui.set_focus(0);
+                    });
+
+                match &result {
+                    Ok(out) => {
+                        if let Some(target) = &out.explicit_target {
+                            ui.card(s.t("units.requested"), VIOLET_500, |ui| {
                                 ui.row().gap(6).align(Align::Center).show(|ui| {
-                                    ui.text(&item.formatted_val).font(Font::BodyStrong);
-                                    ui.text(&item.unit_label)
-                                        .font(Font::SmallStrong)
-                                        .color(secondary);
+                                    ui.text(&target.formatted_val)
+                                        .font(Font::TitleStrong)
+                                        .color(accent);
+                                    ui.text(&target.unit_label).font(Font::BodyStrong);
                                 });
-                            }
+                            });
+                        }
+
+                        ui.card(out.dim_name, EMERALD_600, |ui| {
+                            ui.row().gap(6).align(Align::Center).show(|ui| {
+                                ui.text(&out.si_value).font(Font::BodyStrong);
+                                ui.text(&out.si_unit)
+                                    .font(Font::SmallStrong)
+                                    .color(secondary);
+                                ui.text("(SI)").font(Font::Small).color(secondary);
+                            });
                         });
+
+                        if !out.suggestions.is_empty() {
+                            ui.card(s.t("units.common"), accent, |ui| {
+                                for item in &out.suggestions {
+                                    ui.row().gap(6).align(Align::Center).show(|ui| {
+                                        ui.text(&item.formatted_val).font(Font::BodyStrong);
+                                        ui.text(&item.unit_label)
+                                            .font(Font::SmallStrong)
+                                            .color(secondary);
+                                    });
+                                }
+                            });
+                        }
                     }
-                }
-                Err(err) => {
-                    ui.row()
-                        .focusable()
-                        .background(surface)
-                        .radius(10)
-                        .padding(10, 8)
-                        .gap(8)
-                        .align(Align::Center)
-                        .show(|ui| {
-                            ui.icon(Icon::CircleDashed).size(16).color(AMBER_600);
-                            ui.text(err).font(Font::Small).color(secondary);
-                        });
-                }
-            }
-        });
-
-    ui.hints(&[
-        ("Toolbox", s.t("units.hint_toolbox")),
-        ("Back", s.t("units.hint_back")),
-    ]);
-
-    render_modal(ui, state);
-}
-
-fn section_card(ui: &mut Ui, title: &str, badge_color: u16, content: impl FnOnce(&mut Ui)) {
-    let surface = ui.theme.surface;
-    ui.column()
-        .focusable()
-        .background(surface)
-        .radius(10)
-        .padding(10, 8)
-        .gap(4)
-        .show(|ui| {
-            ui.text(title).font(Font::SmallStrong).color(badge_color);
-            content(ui);
-        });
-}
-
-fn render_modal(ui: &mut Ui, state: &mut State) {
-    if !matches!(state.modal, Modal::Toolbox) {
-        return;
-    }
-
-    let s = Lang::current();
-    let surface = ui.theme.surface;
-    let track = ui.theme.track;
-    let mut close = false;
-    let mut clear_all = false;
-    let mut picked_unit: Option<&'static str> = None;
-    let mut picked_preset: Option<&'static str> = None;
-
-    ui.overlay(Align::Center)
-        .width(280)
-        .background(surface)
-        .radius(14)
-        .padding(12, 10)
-        .gap(6)
-        .show(|ui| {
-            ui.theme.surface = track;
-            ui.text(s.t("units.toolbox_title")).font(Font::TitleStrong);
-
-            ui.column().height(155).scroll().gap(4).show(|ui| {
-                ui.list_row(Icon::CircleDashed, s.t("units.clear"), "")
-                    .on_click(|| clear_all = true);
-
-                for &(label, expr) in &PRESETS {
-                    ui.list_row(Icon::ChevronRight, label, "Ex")
-                        .on_click(|| picked_preset = Some(expr));
-                }
-
-                for &u in &QUICK_UNITS {
-                    ui.button(u).on_click(|| picked_unit = Some(u));
+                    Err(err) => {
+                        ui.row()
+                            .focusable()
+                            .background(surface)
+                            .radius(10)
+                            .padding(10, 8)
+                            .gap(8)
+                            .align(Align::Center)
+                            .show(|ui| {
+                                ui.icon(Icon::CircleDashed).size(16).color(AMBER_600);
+                                ui.text(err).font(Font::Small).color(secondary);
+                            });
+                    }
                 }
             });
 
-            close = ui.take(Key::Back) || ui.take(Key::Toolbox);
-        });
-    ui.theme.surface = surface;
+        ui.hints(&[
+            ("Toolbox", s.t("units.hint_toolbox")),
+            ("Back", s.t("units.hint_back")),
+        ]);
 
-    if clear_all {
-        state.expr.clear();
-        state.result = evaluate(&state.expr);
-        state.modal = Modal::None;
-        ui.set_focus(0);
-    } else if let Some(preset) = picked_preset {
-        state.expr = String::from(preset);
-        state.result = evaluate(&state.expr);
-        state.modal = Modal::None;
-        ui.set_focus(0);
-    } else if let Some(u) = picked_unit {
-        state.expr.push_str(u);
-        state.result = evaluate(&state.expr);
-        state.modal = Modal::None;
-        ui.set_focus(0);
-    } else if close {
-        state.modal = Modal::None;
-        ui.set_focus(0);
-    }
+        if !toolbox_open {
+            return;
+        }
+
+        let track = ui.theme.track;
+        let mut close = false;
+        let mut changed = false;
+
+        ui.overlay(Align::Center)
+            .width(280)
+            .background(surface)
+            .radius(14)
+            .padding(12, 10)
+            .gap(6)
+            .show(|ui| {
+                ui.theme.surface = track;
+                ui.text(s.t("units.toolbox_title")).font(Font::TitleStrong);
+
+                ui.column().height(155).scroll().gap(4).show(|ui| {
+                    ui.list_row(Icon::CircleDashed, s.t("units.clear"), "")
+                        .on_click(|| {
+                            expr.clear();
+                            changed = true;
+                        });
+
+                    for &preset in &PRESETS {
+                        ui.list_row(Icon::ChevronRight, preset, "Ex").on_click(|| {
+                            expr = String::from(preset);
+                            changed = true;
+                        });
+                    }
+
+                    for &u in &QUICK_UNITS {
+                        ui.button(u).on_click(|| {
+                            expr.push_str(u);
+                            changed = true;
+                        });
+                    }
+                });
+
+                close = ui.take(Key::Back) || ui.take(Key::Toolbox);
+            });
+        ui.theme.surface = surface;
+
+        if changed {
+            result = evaluate(&expr);
+        }
+        if changed || close {
+            toolbox_open = false;
+            ui.set_focus(0);
+        }
+    })
 }

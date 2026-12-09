@@ -4,7 +4,7 @@ use cortex_m::{
     interrupt::Mutex,
     peripheral::{FPU, SCB},
 };
-use librecalc_abi::{AppHeader, Error, SETTINGS, app::APP_MAGIC};
+use librecalc_abi::{AppHeader, Error, app::APP_MAGIC};
 
 use crate::memory::{self, PAGE_SIZE};
 
@@ -43,19 +43,15 @@ unsafe extern "C" {
     static __boot_app: u8;
     static __apps_start: u8;
     static __apps_end: u8;
-    static __custom_apps_start: u8;
 }
 
-fn app_flash() -> [core::ops::Range<u32>; 2] {
-    [
-        (&raw const __apps_start as u32)..(&raw const __apps_end as u32),
-        (&raw const __custom_apps_start as u32)..SETTINGS,
-    ]
+fn app_flash() -> core::ops::Range<u32> {
+    (&raw const __apps_start as u32)..(&raw const __apps_end as u32)
 }
 
 pub fn allowed(app: &AppHeader) -> bool {
     crate::settings::get(librecalc_abi::setting::EXAM_MODE) != 1
-        || app.flags & librecalc_abi::app::EXAM != 0 && app.address() < &raw const __apps_end as u32
+        || app.flags & librecalc_abi::app::EXAM != 0
 }
 
 pub fn init() {
@@ -66,10 +62,9 @@ pub fn init() {
     }
 }
 pub fn app_at(address: u32) -> Option<&'static AppHeader> {
-    let region = app_flash()
-        .into_iter()
-        .find(|region| region.contains(&address))?;
-    let fits = address.is_multiple_of(4096)
+    let region = app_flash();
+    let fits = region.contains(&address)
+        && address.is_multiple_of(PAGE_SIZE as u32)
         && region.end - address >= core::mem::size_of::<AppHeader>() as u32;
     let app = fits.then(|| unsafe { &*(address as *const AppHeader) })?;
     let valid = app.magic == APP_MAGIC
@@ -83,20 +78,19 @@ pub fn app_at(address: u32) -> Option<&'static AppHeader> {
 
 pub fn apps(headers: &mut [u32]) -> u32 {
     let mut count = 0;
-    for region in app_flash() {
-        let mut address = region.start;
-        while address < region.end {
-            let Some(app) = app_at(address) else {
-                break;
-            };
-            if allowed(app) {
-                if let Some(header) = headers.get_mut(count) {
-                    *header = app.address();
-                }
-                count += 1;
+    let region = app_flash();
+    let mut address = region.start;
+    while address < region.end {
+        let Some(app) = app_at(address) else {
+            break;
+        };
+        if allowed(app) {
+            if let Some(header) = headers.get_mut(count) {
+                *header = app.address();
             }
-            address = (address + app.size).next_multiple_of(4096);
+            count += 1;
         }
+        address = (address + app.size).next_multiple_of(PAGE_SIZE as u32);
     }
     count as u32
 }
@@ -107,19 +101,7 @@ pub fn launch(owner: u32, app: &'static AppHeader) -> Result<usize, Error> {
         let paused = processes.iter().position(|entry| {
             entry.is_some_and(|p| p.state == State::Paused && core::ptr::eq(p.app, app))
         });
-        let globals = memory::alloc(owner, PAGE_SIZE, true)?;
-        unsafe {
-            core::ptr::copy_nonoverlapping(GLOBALS as *const u8, globals as *mut u8, PAGE_SIZE)
-        };
-        memory::free(owner, GLOBALS)?;
-        let stack_ptr = cortex_m::register::psp::read() as usize;
-        let me = processes[owner as usize - 1].as_mut().unwrap();
-        *me = Process {
-            state: State::Paused,
-            stack_ptr,
-            globals,
-            ..*me
-        };
+        save(processes, owner)?;
 
         let (id, next) = match paused {
             Some(slot) => (slot as u32 + 1, Ok(())),
@@ -132,19 +114,9 @@ pub fn launch(owner: u32, app: &'static AppHeader) -> Result<usize, Error> {
         if id != owner {
             process.parent = Some(owner);
         }
-        take_globals(id).expect("no room to restore");
-        let globals = process.globals as *const u8;
-        unsafe { core::ptr::copy_nonoverlapping(globals, GLOBALS as *mut u8, PAGE_SIZE) };
-        let _ = memory::free(id, process.globals);
-        (process.state, process.globals) = (State::Running, 0);
-        memory::map_pages(id);
-        let registers = frame(process.stack_ptr);
-        unsafe {
-            registers.write(0);
-            registers.add(1).write(0);
-            registers.add(2).write(0);
-        }
-        next.map(|_| process.stack_ptr)
+        // Restore even when creating the app failed.
+        let stack_ptr = restore(process, id, Ok(0));
+        next.map(|_| stack_ptr)
     })
 }
 
@@ -153,6 +125,7 @@ pub fn exit(owner: u32, result: Result<u32, Error>) -> usize {
         let processes = &mut *PROCESSES.borrow(cs).borrow_mut();
         let mut parent = None;
         if let Some(slot) = owner.checked_sub(1) {
+            crate::usb::release(owner);
             parent = processes[slot as usize].take().and_then(|p| p.parent);
             memory::free_by_owner(owner);
         }
@@ -161,25 +134,8 @@ pub fn exit(owner: u32, result: Result<u32, Error>) -> usize {
             return create(processes, boot, None).expect("app RAM unavailable");
         };
 
-        // Restore the parent: its globals come back, and its launch call returns `result`.
         let process = processes[id as usize - 1].as_mut().unwrap();
-        take_globals(id).expect("no room to restore");
-        let globals = process.globals as *const u8;
-        unsafe { core::ptr::copy_nonoverlapping(globals, GLOBALS as *mut u8, PAGE_SIZE) };
-        let _ = memory::free(id, process.globals);
-        (process.state, process.globals) = (State::Running, 0);
-        memory::map_pages(id);
-        let (status, value) = match result {
-            Ok(code) => (0, code),
-            Err(error) => (error.code() as u32, 0),
-        };
-        let registers = frame(process.stack_ptr);
-        unsafe {
-            registers.write(status);
-            registers.add(1).write(value);
-            registers.add(2).write(0);
-        }
-        process.stack_ptr
+        restore(process, id, result)
     })
 }
 
@@ -190,38 +146,47 @@ pub fn pause(owner: u32) -> Result<usize, Error> {
             return Err(Error::ENOENT);
         };
 
-        // Save `owner`: its registers are on its stack (PSP, see svc.rs), its globals go to a
-        // page of their own, and the globals page goes free.
-        let globals = memory::alloc(owner, PAGE_SIZE, true)?;
-        unsafe {
-            core::ptr::copy_nonoverlapping(GLOBALS as *const u8, globals as *mut u8, PAGE_SIZE)
-        };
-        memory::free(owner, GLOBALS)?;
-        let stack_ptr = cortex_m::register::psp::read() as usize;
-        let me = processes[owner as usize - 1].as_mut().unwrap();
-        *me = Process {
-            state: State::Paused,
-            stack_ptr,
-            globals,
-            ..*me
-        };
+        save(processes, owner)?;
 
-        // Restore the parent: its globals come back, and its launch call returns 0.
         let process = processes[id as usize - 1].as_mut().unwrap();
-        take_globals(id).expect("no room to restore");
-        let globals = process.globals as *const u8;
-        unsafe { core::ptr::copy_nonoverlapping(globals, GLOBALS as *mut u8, PAGE_SIZE) };
-        let _ = memory::free(id, process.globals);
-        (process.state, process.globals) = (State::Running, 0);
-        memory::map_pages(id);
-        let registers = frame(process.stack_ptr);
-        unsafe {
-            registers.write(0);
-            registers.add(1).write(0);
-            registers.add(2).write(0);
-        }
-        Ok(process.stack_ptr)
+        Ok(restore(process, id, Ok(0)))
     })
+}
+
+fn save(processes: &mut Processes, owner: u32) -> Result<(), Error> {
+    let globals = memory::alloc(owner, PAGE_SIZE, true)?;
+    unsafe { core::ptr::copy_nonoverlapping(GLOBALS as *const u8, globals as *mut u8, PAGE_SIZE) };
+    memory::free(owner, GLOBALS)?;
+    let stack_ptr = cortex_m::register::psp::read() as usize;
+    let me = processes[owner as usize - 1].as_mut().unwrap();
+    *me = Process {
+        state: State::Paused,
+        stack_ptr,
+        globals,
+        ..*me
+    };
+    crate::usb::release(owner);
+    Ok(())
+}
+
+fn restore(process: &mut Process, id: u32, result: Result<u32, Error>) -> usize {
+    take_globals(id).expect("no room to restore");
+    let globals = process.globals as *const u8;
+    unsafe { core::ptr::copy_nonoverlapping(globals, GLOBALS as *mut u8, PAGE_SIZE) };
+    let _ = memory::free(id, process.globals);
+    (process.state, process.globals) = (State::Running, 0);
+    memory::map_pages(id);
+    let (status, value) = match result {
+        Ok(code) => (0, code),
+        Err(error) => (error.code() as u32, 0),
+    };
+    let registers = frame(process.stack_ptr);
+    unsafe {
+        registers.write(status);
+        registers.add(1).write(value);
+        registers.add(2).write(0);
+    }
+    process.stack_ptr
 }
 
 fn create(
@@ -246,13 +211,12 @@ fn create(
         registers.add(9 + 6).write((app.address() + app.entry) & !1); // PC
         registers.add(9 + 7).write(1 << 24); // xPSR: Thumb
     }
-    let (state, globals) = (State::Running, 0);
     processes[slot] = Some(Process {
         app,
-        state,
+        state: State::Running,
         stack_ptr,
         parent,
-        globals,
+        globals: 0,
     });
     memory::map_pages(id);
     Ok(stack_ptr)

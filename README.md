@@ -43,29 +43,28 @@ Build only the bootloader with `make bootloader`, or builtin apps + the kernel w
 Use `build/librecalc-bootloader.dfu` to update the bootloader and call table together
 while keeping the external firmware.
 
-To finish linking a custom `.lca`, use the `build/app.sym` from the installed
-firmware build. Pass the app's assigned flash address as `ADDRESS`. For the first
-custom app, use the address printed by `make kernel`.
+## USB example
 
-```sh
-make custom-app APP=example.lca ADDRESS=0x900d0000
+Open **USB echo** from the launcher. It echoes binary packets, including empty
+packets, and shows the number of packets and bytes queued back to the host.
+It keeps an unsent packet when USB is busy and retries on the next UI frame.
+
+With PyUSB installed on a computer that has permission to access the device:
+
+```python
+import usb.core
+
+device = usb.core.find(idVendor=0x0483, idProduct=0xA291)
+assert device is not None, "Calculator not connected"
+device.set_configuration()
+device.write(0x01, b"hello", timeout=2000)
+assert bytes(device.read(0x81, 64, timeout=2000)) == b"hello"
 ```
 
-Replace the example address with the assigned address. The command produces
-`build/custom-app.bin` for that address.
-
-## Emulator and visual tests
-
-LibreCalc runs in the [N0120 emulator](https://github.com/NumCrack/N0120-Emulator/).
-Clone it next to this repository, then:
-
-```sh
-make emulator      # build ../N0120-Emulator
-make run           # open build/librecalc.dfu in the emulator (set Keyboard: Revised)
-make visual-test   # replay tests/visual/scenarios.txt and compare screenshots
-```
-
-See [AGENTS.md](AGENTS.md) for headless screenshots, GDB, and known emulator limitations.
+Apps use `librecalc_abi::usb_read` and `usb_write` with packets up to
+`USB_PACKET_SIZE` bytes. `EAGAIN` means retry later; `EPIPE` means unplugged.
+Pausing, closing or crashing the owning app disconnects and reconnects USB;
+the host must reopen the device. Command formats belong to the app and host.
 
 ## License
 

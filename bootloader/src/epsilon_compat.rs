@@ -3,7 +3,7 @@
 use core::ptr::{read_volatile, write_volatile};
 use n0120_hardware::{
     AXI_SRAM, DTCM, EXTERNAL_FLASH_END, EXTERNAL_FLASH_START, INTERNAL_FLASH_END,
-    INTERNAL_FLASH_START, KEYBOARD_ROWS, Trampoline, erase_external_flash, program_external_flash,
+    INTERNAL_FLASH_START, KEYBOARD_COLUMNS, KEYBOARD_ROWS, Trampoline, erase_external_flash, program_external_flash,
     suspend,
 };
 
@@ -13,7 +13,7 @@ static KEYPAD_ROWS: [u8; 9] = KEYBOARD_ROWS;
 
 #[used]
 #[unsafe(link_section = ".epsilon_keypad_columns")]
-static KEYPAD_COLUMNS: [u8; 12] = [1, 2, 3, 4, 5, 6, 1, 9, 11, 4, 5, 6];
+static KEYPAD_COLUMNS: [[u8; 6]; 2] = KEYBOARD_COLUMNS;
 
 #[used]
 #[unsafe(link_section = ".trampoline")]

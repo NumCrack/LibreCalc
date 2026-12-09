@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use core::{
-    ops::Range,
     ptr::{read_volatile, write_volatile},
     sync::atomic::{AtomicU32, Ordering},
 };
@@ -15,12 +14,6 @@ use crate::{
     keyboard::{KEYBOARD_ROWS, keyboard_columns, read_keyboard},
 };
 
-// The chip's RAM blocks.
-pub const ITCM: Range<u32> = 0x0000_0000..0x0001_0000;
-pub const DTCM: Range<u32> = 0x2000_0000..0x2002_0000;
-pub const AXI_SRAM: Range<u32> = 0x2400_0000..0x2405_0000;
-pub const SRAM1_2: Range<u32> = 0x3000_0000..0x3000_8000;
-
 pub const GPIOA: usize = 0x5802_0000;
 pub const GPIOB: usize = 0x5802_0400;
 pub const GPIOC: usize = 0x5802_0800;
@@ -33,6 +26,20 @@ pub const FAST_CPU_MHZ: u32 = 520;
 pub const EPSILON_CPU_MHZ: u32 = 540;
 
 static CPU_MHZ: AtomicU32 = AtomicU32::new(64);
+
+// Match NumWorks' serial format so the same board keeps its identity across firmware.
+pub fn serial_number() -> [u8; 16] {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let uid = unsafe { read_volatile(crate::HWID as *const [u8; 12]) };
+    let mut buffer = [0; 16];
+    for (bytes, chars) in uid.chunks(3).zip(buffer.chunks_mut(4)) {
+        let bits = u32::from_be_bytes([0, bytes[0], bytes[1], bytes[2]]);
+        for (i, char) in chars.iter_mut().enumerate() {
+            *char = ALPHABET[(bits >> (18 - 6 * i)) as usize & 63];
+        }
+    }
+    buffer
+}
 
 pub(crate) fn ahb_frequency() -> u32 {
     CPU_MHZ.load(Ordering::Relaxed) * 500_000

@@ -24,7 +24,8 @@ unsafe impl GlobalAlloc for AppAllocator {
         if let Some(pointer) = heap.allocate(layout) {
             return pointer.as_ptr();
         }
-        let size = (layout.size() * 9 / 8 + layout.align() + 64).next_multiple_of(4096);
+        let size = (layout.size() * 9 / 8 + layout.align() + 64)
+            .next_multiple_of(n0120_hardware::APP_PAGE_SIZE as usize);
         let Ok(address) = crate::alloc(size as u32) else {
             return core::ptr::null_mut();
         };
@@ -46,7 +47,7 @@ pub struct HeapTable {
     pub dealloc: unsafe fn(*mut u8, Layout),
 }
 
-pub const APP_HEAP: *const &HeapTable = 0x2400_0000 as *const &HeapTable;
+pub const APP_HEAP: *const &HeapTable = n0120_hardware::AXI_SRAM_START as *const &HeapTable;
 
 #[repr(C)]
 pub struct AppHeader {

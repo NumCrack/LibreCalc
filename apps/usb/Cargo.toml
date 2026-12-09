@@ -1,20 +1,13 @@
 [package]
-name = "librecalc-hello"
+name = "librecalc-usb"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
 
 [lib]
 crate-type = ["staticlib"]
-test = false
-bench = false
-
-[features]
-# Ends with a read of kernel RAM, which the MPU must stop.
-crash = []
 
 [dependencies]
-n0120-hardware.workspace = true
 graphite-ui.workspace = true
 librecalc-abi.workspace = true
+n0120-hardware.workspace = true

@@ -12,6 +12,7 @@ mod flash;
 pub mod keyboard;
 mod led;
 mod mcu;
+pub mod mmio;
 mod rtc;
 mod spi;
 mod timer;
@@ -24,23 +25,21 @@ pub use console::Console;
 pub use crash::panic;
 pub use display::{Display, Rect, fill_rect, push_rect, wait_for_vblank};
 pub use flash::{
-    INTERNAL_FLASH_END, INTERNAL_FLASH_START, TRAMPOLINE, Trampoline, erase_internal_flash,
+    TRAMPOLINE, Trampoline, erase_internal_flash,
     pcb_revision, program_internal_flash, restore_pcb_revision,
 };
 pub use keyboard::Key;
-pub use keyboard::{KEYBOARD_ROWS, initialize_keyboard, read_keyboard};
+pub use keyboard::{KEYBOARD_COLUMNS, KEYBOARD_ROWS, initialize_keyboard, read_keyboard};
 pub use led::Led;
 pub use mcu::{
-    AXI_SRAM, DTCM, EPSILON_CPU_MHZ, FAST_CPU_MHZ, ITCM, SRAM1_2, STOCK_CPU_MHZ, initialize_system,
-    power_off, reset, standby, suspend,
+    EPSILON_CPU_MHZ, FAST_CPU_MHZ, STOCK_CPU_MHZ, initialize_system,
+    power_off, reset, serial_number, standby, suspend,
 };
+pub use mmio::*;
 pub use rtc::{get_time, initialize_rtc, set_time};
 pub use spi::{
-    EXTERNAL_FLASH_END, EXTERNAL_FLASH_START, erase_external_flash, initialize_spi,
+    erase_external_flash, initialize_spi,
     program_external_flash,
 };
 pub use timer::{initialize_timer, micros, sleep_until};
-pub use usb::{
-    USB_DEVICE_RELEASE, USB_PRODUCT, Usb, initialize_usb, initialize_usb_hardware, serial_number,
-    usb_powered,
-};
+pub use usb::{UsbBus, initialize_usb, initialize_usb_hardware, usb_powered};

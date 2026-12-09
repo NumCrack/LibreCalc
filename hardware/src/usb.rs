@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use stm32h7::stm32h725;
-use synopsys_usb_otg::UsbBus;
 use usb_device::bus::UsbBusAllocator;
 
 use crate::mcu::{GPIOA, set_field};
+
+pub type UsbBus = synopsys_usb_otg::UsbBus<Usb>;
 
 pub struct Usb {
     ahb_frequency_hz: u32,
@@ -59,24 +60,10 @@ pub fn initialize_usb_hardware() {
     <Usb as synopsys_usb_otg::UsbPeripheral>::enable();
 }
 
-pub fn initialize_usb(ahb_frequency_hz: u32) -> UsbBusAllocator<UsbBus<Usb>> {
+pub fn initialize_usb(
+    ahb_frequency_hz: u32,
+    memory: &'static mut [u32; 1024],
+) -> UsbBusAllocator<UsbBus> {
     initialize_usb_hardware();
-
-    let memory = cortex_m::singleton!(: [u32; 1024] = [0; 1024]).unwrap();
     UsbBus::new(Usb { ahb_frequency_hz }, memory)
-}
-
-pub const USB_PRODUCT: &str = "NumWorks Calculator";
-pub const USB_DEVICE_RELEASE: u16 = 0x0120;
-
-pub fn serial_number(buffer: &mut [u8; 16]) -> &str {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let uid = unsafe { core::ptr::read_volatile(0x1FF1_E800 as *const [u8; 12]) };
-    for (bytes, chars) in uid.chunks(3).zip(buffer.chunks_mut(4)) {
-        let bits = u32::from_be_bytes([0, bytes[0], bytes[1], bytes[2]]);
-        for (i, char) in chars.iter_mut().enumerate() {
-            *char = ALPHABET[(bits >> (18 - 6 * i)) as usize & 63];
-        }
-    }
-    core::str::from_utf8(buffer).unwrap()
 }

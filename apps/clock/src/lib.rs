@@ -6,118 +6,46 @@ use librecalc_i18n::Lang;
 extern crate alloc;
 
 use alloc::format;
-use graphite_ui::{Align, Font};
+use graphite_ui::{Align, Font, Icon};
 use n0120_hardware::keyboard::Key;
 
-librecalc_abi::app!("apps.clock", main, 1, EXAM);
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tab {
-    Clock,
-    Stopwatch,
-}
+librecalc_abi::app!("apps.clock", main, graphite_ui::app_icon(Icon::Calculator, 0), EXAM);
 
 fn main() -> u32 {
-    let mut tab = Tab::Clock;
+    let mut tab = 0;
     let mut running = false;
     let mut start_us: u64 = 0;
     let mut accumulated_us: u64 = 0;
 
     graphite_ui::run(|ui| {
         let s = Lang::current();
-        // Quitte complètement l'application avec exit(0) sur la touche Home
         if ui.take(Key::Back) {
             let _ = librecalc_abi::exit(0);
         }
 
-        // Navigation entre Horloge et Chronomètre avec Gauche / Droite
-        if ui.take(Key::Right) {
-            tab = match tab {
-                Tab::Clock => Tab::Stopwatch,
-                Tab::Stopwatch => Tab::Clock,
-            };
-        }
-        if ui.take(Key::Left) {
-            tab = match tab {
-                Tab::Clock => Tab::Stopwatch,
-                Tab::Stopwatch => Tab::Clock,
-            };
-        }
-
         let now_us = librecalc_abi::uptime().unwrap_or(0);
 
-        if tab == Tab::Stopwatch {
-            if ui.take(Key::OK) || ui.take(Key::EXE) {
-                if running {
-                    accumulated_us += now_us.saturating_sub(start_us);
-                    running = false;
-                } else {
-                    start_us = now_us;
-                    running = true;
-                }
-            }
-            if ui.take(Key::Back) {
+        let tabs = [s.t("clock.clock"), s.t("clock.stopwatch")];
+        ui.status_bar(tabs[tab]);
+        ui.tabs(&tabs, tab).on_change(|next| tab = next);
+
+        if tab == 1 && (ui.take(Key::OK) || ui.take(Key::EXE)) {
+            if running {
+                accumulated_us += now_us.saturating_sub(start_us);
                 running = false;
-                accumulated_us = 0;
+            } else {
                 start_us = now_us;
+                running = true;
             }
         }
 
-        let title = match tab {
-            Tab::Clock => s.t("clock.clock"),
-            Tab::Stopwatch => s.t("clock.stopwatch"),
-        };
-        ui.status_bar(title);
-
-        let theme_surface = ui.theme.surface;
         let text_color = ui.theme.text;
         let secondary = ui.theme.secondary;
-        let accent = ui.theme.accent;
 
-        // Barre d'onglets en haut
-        ui.row()
-            .padding(12, 4)
-            .gap(8)
-            .align(Align::Center)
-            .show(|ui| {
-                let (c_bg, c_fg) = if tab == Tab::Clock {
-                    (accent, ui.theme.background)
-                } else {
-                    (theme_surface, secondary)
-                };
-                ui.row()
-                    .background(c_bg)
-                    .radius(8)
-                    .padding(10, 4)
-                    .align(Align::Center)
-                    .show(|ui| {
-                        ui.text(s.t("clock.clock"))
-                            .font(Font::SmallStrong)
-                            .color(c_fg);
-                    });
-
-                let (s_bg, s_fg) = if tab == Tab::Stopwatch {
-                    (accent, ui.theme.background)
-                } else {
-                    (theme_surface, secondary)
-                };
-                ui.row()
-                    .background(s_bg)
-                    .radius(8)
-                    .padding(10, 4)
-                    .align(Align::Center)
-                    .show(|ui| {
-                        ui.text(s.t("clock.stopwatch"))
-                            .font(Font::SmallStrong)
-                            .color(s_fg);
-                    });
-            });
-
-        // Heure et chronomètre centrés
         ui.column().grow(1).align(Align::Center).show(|ui| {
             ui.spacer();
             match tab {
-                Tab::Clock => {
+                0 => {
                     let raw = librecalc_abi::get_time().unwrap_or(0);
                     let h = ((raw >> 16) & 0xFF) as u8;
                     let m = ((raw >> 8) & 0xFF) as u8;
@@ -126,7 +54,7 @@ fn main() -> u32 {
                     let time = format!("{h:02}:{m:02}:{s:02}");
                     ui.text(&time).font(Font::DisplayStrong).color(text_color);
                 }
-                Tab::Stopwatch => {
+                _ => {
                     let total_us = if running {
                         accumulated_us + now_us.saturating_sub(start_us)
                     } else {

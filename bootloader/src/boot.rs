@@ -3,32 +3,33 @@
 use core::ptr::read_volatile;
 #[cfg(target_arch = "arm")]
 use core::{arch::asm, ptr::write_volatile};
-use n0120_hardware::{AXI_SRAM, DTCM, EXTERNAL_FLASH_END, EXTERNAL_FLASH_START, initialize_spi};
+use n0120_hardware::{
+    AXI_SRAM, DTCM, EXTERNAL_FLASH_START, FIRMWARE_CAPACITY, FIRMWARE_HEADER_SIZE,
+    FIRMWARE_SLOT_SIZE, SETTINGS_SIZE, initialize_spi,
+};
 #[cfg(target_arch = "arm")]
 use n0120_hardware::{
     EPSILON_CPU_MHZ, FAST_CPU_MHZ, initialize_battery, initialize_system, initialize_usb_hardware,
     restore_pcb_revision,
 };
 
-pub const SLOTS: [u32; 2] = [
+pub const SLOT_STARTS: [u32; 2] = [
     EXTERNAL_FLASH_START,
-    EXTERNAL_FLASH_START + (EXTERNAL_FLASH_END - EXTERNAL_FLASH_START) / 2,
+    EXTERNAL_FLASH_START + FIRMWARE_SLOT_SIZE,
 ];
 
-const FIRMWARE_START: u32 = 0x400;
-const FIRMWARE_LENGTH: u32 = 0x3f_0000;
 const LIBRECALC_MAGIC: u32 = u32::from_le_bytes(*b"LCAL");
 const EPSILON_MAGIC: u32 = 0xDEC0_0DF0;
 
 pub fn get_slot(slot: usize) -> Option<(&'static str, [u8; 8])> {
-    let base = *SLOTS.get(slot)?;
+    let base = *SLOT_STARTS.get(slot)?;
     initialize_spi().ok()?;
     let header = unsafe { read_volatile(base as *const [u8; 32]) };
     let schema = u32::from_le_bytes(header[0..4].try_into().unwrap());
     let image_length = u32::from_le_bytes(header[4..8].try_into().unwrap());
     let magic = u32::from_le_bytes(header[8..12].try_into().unwrap());
     let repeated_magic = u32::from_le_bytes(header[28..32].try_into().unwrap());
-    if magic != repeated_magic || !(0x28..=FIRMWARE_LENGTH).contains(&image_length) {
+    if magic != repeated_magic || !(0x28..=FIRMWARE_CAPACITY).contains(&image_length) {
         return None;
     }
 
@@ -50,9 +51,11 @@ pub fn exam_mode(slot: usize) -> bool {
     let Some((name, _)) = get_slot(slot) else {
         return false;
     };
-    let persisting = SLOTS[slot] + 0x3f_0000;
+    let settings_end = SLOT_STARTS[slot] + FIRMWARE_SLOT_SIZE;
+    let settings_start = settings_end - SETTINGS_SIZE;
     if name == "Epsilon" {
-        let value = (persisting + 0x400..persisting + 0x1_0000)
+        // Epsilon’s exam log starts 1 KiB into its persistent area.
+        let value = (settings_start + 0x400..settings_end)
             .step_by(2)
             .rev()
             .map(|address| unsafe { read_volatile(address as *const u16) })
@@ -61,7 +64,7 @@ pub fn exam_mode(slot: usize) -> bool {
         value & 0x8000 == 0 && (value & 1 == 1 || (1..=11).contains(&(value >> 1)))
     } else {
         // LibreCalc
-        (persisting..persisting + 0x1_0000)
+        (settings_start..settings_end)
             .step_by(8)
             .map(|address| unsafe { read_volatile(address as *const [u32; 2]) })
             .take_while(|[key, _]| *key != u32::MAX)
@@ -84,7 +87,9 @@ pub fn boot_slot(base: u32) -> Result<(), &'static str> {
     if !stack_valid {
         return Err("invalid initial stack pointer");
     }
-    if reset & 1 == 0 || !(base + FIRMWARE_START..base + FIRMWARE_LENGTH).contains(&(reset & !1)) {
+    if reset & 1 == 0
+        || !(base + FIRMWARE_HEADER_SIZE..base + FIRMWARE_CAPACITY).contains(&(reset & !1))
+    {
         return Err("invalid reset address for this slot");
     }
     if epsilon {
@@ -136,6 +141,11 @@ pub fn boot_slot(base: u32) -> Result<(), &'static str> {
         initialize_system(FAST_CPU_MHZ);
     }
 
+    unsafe { jump(stack, reset, None) }
+}
+
+#[cfg(target_arch = "arm")]
+pub unsafe fn jump(stack: u32, reset: u32, vectors: Option<u32>) -> ! {
     unsafe {
         asm!("cpsid i", options(nomem, nostack, preserves_flags));
         write_volatile(0xE000_E010 as *mut u32, 0); // SysTick CTRL
@@ -147,6 +157,9 @@ pub fn boot_slot(base: u32) -> Result<(), &'static str> {
             write_volatile((0xE000_E280usize + bank * 4) as *mut u32, u32::MAX);
         }
         write_volatile(0xE000_ED94 as *mut u32, 0); // MPU CTRL
+        if let Some(vectors) = vectors {
+            write_volatile(0xE000_ED08 as *mut u32, vectors); // VTOR
+        }
         asm!("dsb sy", "isb sy", options(nomem, nostack));
         asm!(
             "msr BASEPRI, r2",

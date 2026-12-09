@@ -2,8 +2,7 @@
 //! Translates between Calcul's syntax and Eigenmath's.
 //!
 //! Calcul writes `ln`, `log` (base 10), `asin`, `√`, `π`, `e`, `sum(f, n, a, b)`... Eigenmath
-//! writes `log` (natural), `arcsin`, `sqrt`, `pi`, `exp(1)`, `sum(n, a, b, f)`. Functions that
-//! Eigenmath can't do (gcd, round...) are refused, so Calcul falls back to its own evaluator.
+//! writes `log` (natural), `arcsin`, `sqrt`, `pi`, `exp(1)`, `sum(n, a, b, f)`.
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -291,7 +290,7 @@ impl Translator {
     /// the inverse of its matrix. Gives nothing when an equation isn't linear, and fails with
     /// "divide by zero" when the system has no single solution.
     fn system(&mut self, raw: &[&str]) -> Result<String, MathErr> {
-        if raw.len() % 2 != 0 {
+        if !raw.len().is_multiple_of(2) {
             return Err(MathErr::InvalidArgCount);
         }
         let (equations, unknowns) = raw.split_at(raw.len() / 2);
@@ -319,20 +318,14 @@ fn is_variable(name: &str) -> bool {
     name.starts_with(is_name_start) && name.chars().all(is_name)
 }
 
-/// Turns Eigenmath's output into Calcul's notation: `2 3^(1/2)` becomes `2√3`, `pi` `π`,
-/// `((1,2),(3,4))` `[[1,2],[3,4]]`...
-pub fn from_eigenmath(text: &str) -> String {
-    convert(text)
-}
-
 /// A list of values, which solve() gives: `(-1,1)` stays as it is.
 pub fn from_eigenmath_list(text: &str) -> String {
     match text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
         Some(inner) if matching_close(text) == Some(text.len() - 1) => {
-            let values: Vec<String> = split_top_level(inner).iter().map(|v| convert(v)).collect();
+            let values: Vec<String> = split_top_level(inner).iter().map(|v| from_eigenmath(v)).collect();
             format!("({})", values.join(","))
         }
-        _ => convert(text),
+        _ => from_eigenmath(text),
     }
 }
 
@@ -349,7 +342,7 @@ pub fn from_eigenmath_system(text: &str, unknowns: &[String]) -> Result<String, 
     let pairs: Vec<String> = unknowns
         .iter()
         .zip(values)
-        .map(|(x, value)| format!("{x} = {}", convert(value)))
+        .map(|(x, value)| format!("{x} = {}", from_eigenmath(value)))
         .collect();
     Ok(pairs.join(", "))
 }
@@ -402,7 +395,9 @@ fn groups(text: &str) -> String {
     out
 }
 
-fn convert(text: &str) -> String {
+/// Turns Eigenmath's output into Calcul's notation: `2 3^(1/2)` becomes `2√3`, `pi` `π`,
+/// `((1,2),(3,4))` `[[1,2],[3,4]]`...
+pub fn from_eigenmath(text: &str) -> String {
     let text = groups(text)
         .replace("exp(1)", "e")
         .replace("(log(2) + log(5))", "log(10)")
@@ -484,9 +479,7 @@ fn roots_to_radicals(text: &str) -> String {
     while let Some(index) = rest.find(HALF) {
         out.push_str(&rest[..index]);
         rest = &rest[index + HALF.len()..];
-        let base_start = base_start(&out);
-        let base = out[base_start..].to_string();
-        out.truncate(base_start);
+        let base = out.split_off(base_start(&out));
         out.push('√');
         let simple = base.chars().all(|c| is_name(c) || c == '.');
         if simple || (base.starts_with('(') && matching_close(&base) == Some(base.len() - 1)) {

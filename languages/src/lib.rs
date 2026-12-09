@@ -11,13 +11,13 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
 #[cfg(any(not(target_os = "none"), feature = "shared-library"))]
 #[cfg_attr(target_os = "none", unsafe(export_name = "librecalc_i18n_lookup"))]
-pub extern "Rust" fn lookup(lang: Lang, key: &str) -> Option<&'static Text> {
+extern "Rust" fn lookup(lang: Lang, key: &str) -> Option<&'static Text> {
     let index = CATALOG.binary_search_by_key(&key, |entry| entry.0).ok()?;
     Some(&CATALOG[index].1[lang as usize])
 }
 
 #[cfg(all(target_os = "none", not(feature = "shared-library")))]
-pub fn lookup(lang: Lang, key: &str) -> Option<&'static Text> {
+fn lookup(lang: Lang, key: &str) -> Option<&'static Text> {
     unsafe extern "Rust" {
         fn librecalc_i18n_lookup(lang: Lang, key: &str) -> Option<&'static Text>;
     }
@@ -27,20 +27,8 @@ pub fn lookup(lang: Lang, key: &str) -> Option<&'static Text> {
 impl Lang {
     #[cfg(target_os = "none")]
     pub fn current() -> Self {
-        librecalc_abi::setting(librecalc_abi::setting::LANGUAGE).map_or(Self::En, Self::from_u32)
-    }
-
-    pub fn from_u32(value: u32) -> Self {
+        let value = librecalc_abi::setting(librecalc_abi::setting::LANGUAGE).unwrap_or(Self::En as u32);
         Self::ALL.get(value as usize).copied().unwrap_or(Self::En)
-    }
-
-    #[cfg(target_os = "none")]
-    pub fn save(self) -> Result<(), librecalc_abi::Error> {
-        librecalc_abi::set_setting(librecalc_abi::setting::LANGUAGE, self as u32)
-    }
-
-    pub const fn next(self) -> Self {
-        Self::ALL[(self as usize + 1) % Self::ALL.len()]
     }
 
     pub fn t(self, key: &str) -> &str {

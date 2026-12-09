@@ -6,9 +6,7 @@ use core::ptr::{read_volatile, write_volatile};
 use stm32h7::stm32h725::FLASH;
 
 use crate::mcu::{GPIOC, delay_us, set_field};
-
-pub const INTERNAL_FLASH_START: u32 = 0x0800_0000;
-pub const INTERNAL_FLASH_END: u32 = 0x0808_0000;
+use crate::{INTERNAL_FLASH_END, INTERNAL_FLASH_START, METADATA_START, TRAMPOLINE_START};
 
 #[repr(C)]
 pub struct Trampoline {
@@ -28,11 +26,9 @@ pub struct Trampoline {
 }
 
 // Epsilon finds it right after the board metadata.
-pub const TRAMPOLINE: *const Trampoline = METADATA_END as *const Trampoline;
+pub const TRAMPOLINE: *const Trampoline = TRAMPOLINE_START as *const Trampoline;
 
 const SECTOR_SIZE: u32 = 128 * 1024;
-const METADATA_START: u32 = 0x0807_FA00;
-const METADATA_END: u32 = 0x0807_FC00;
 const ERRORS: u32 = 0x07EE_0000;
 
 pub fn erase_internal_flash(address: u32) -> Result<(), ()> {
@@ -73,7 +69,7 @@ pub fn program_internal_flash(address: u32, data: &[u8]) -> Result<(), ()> {
         || address < INTERNAL_FLASH_START
         || end > INTERNAL_FLASH_END
         || !address.is_multiple_of(32)
-        || address < METADATA_END && end > METADATA_START
+        || address < TRAMPOLINE_START && end > METADATA_START
     {
         return Err(());
     }

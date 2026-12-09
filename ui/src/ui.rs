@@ -81,7 +81,6 @@ enum Kind {
     Text(String, Font),
     Icon(Icon, i16),
     Image(&'static [u8], i16, i16),
-    Spinner,
     Shapes(Vec<Command>),
 }
 
@@ -225,15 +224,13 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
             ui.repaint_at,
         ) = (ui.theme.text, 0, 0, 0, SCREEN, false, u64::MAX);
         ui.commands.clear();
-        // Ask each time a computer is plugged in during an exam; unplugging takes the question away.
         let exam = Key::Computer.is_pressed(ui.keys)
             && librecalc_abi::setting(setting::EXAM_MODE) == Ok(1);
         ui.leave_exam = Key::Computer.is_pressed(ui.held) && (ui.leave_exam || exam);
         let background = ui.theme.background;
         ui.column().background(background).show(|ui| {
             app(ui);
-            let lang = Lang::current();
-            let s = lang;
+            let s = Lang::current();
             if ui.leave_exam {
                 let buttons = [s.t("ui.no"), s.t("ui.yes")];
                 if let Some(picked) = ui
@@ -249,7 +246,7 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
             let Some((failed, error)) = ui.failed else {
                 return;
             };
-            let name = lang.t(unsafe { &*(failed as *const AppHeader) }.name());
+            let name = s.t(unsafe { &*(failed as *const AppHeader) }.name());
             let (title, why) = match error {
                 Error::EFAULT => (s.t("ui.crashed"), s.t("ui.crashed_why")),
                 Error::EINTR => (s.t("ui.force_closed"), s.t("ui.force_closed_why")),
@@ -404,8 +401,7 @@ fn next_keys(held: &mut u64, repeat: &mut u64, animating: bool, repaint_at: u64)
 fn render(commands: &[Command], previous: &[Command]) {
     fn strip(commands: &[Command], top: i16) -> impl Iterator<Item = &Command> {
         commands.iter().filter(move |command| {
-            command.rect.y - 2 < top + ROWS
-                && top < command.rect.y + command.rect.height + 2
+            command.rect.y - 2 < top + ROWS && top < command.rect.y + command.rect.height + 2
         })
     }
     let mut pixels = [0; 320 * ROWS as usize];
@@ -453,7 +449,13 @@ fn slide(commands: &[Command], from: i16) {
         for y in (0..240).step_by(ROWS as usize) {
             let area = Rect { y, ..shown };
             draw(commands, pixels, area);
-            let _ = librecalc_abi::display_push_rect(Rect { x: x.max(0), ..area }, pixels);
+            let _ = librecalc_abi::display_push_rect(
+                Rect {
+                    x: x.max(0),
+                    ..area
+                },
+                pixels,
+            );
         }
         if !moving {
             break;
@@ -493,10 +495,6 @@ impl Ui {
 
     pub fn spacer(&mut self) {
         self.column().grow(1);
-    }
-
-    pub fn spinner(&mut self) {
-        self.push(Kind::Spinner);
     }
 
     pub fn overlay(&mut self, place: Align) -> Node<'_> {
@@ -736,11 +734,6 @@ impl Ui {
                 height,
                 ..Rect::default()
             },
-            Kind::Spinner => Rect {
-                width: 20,
-                height: 20,
-                ..Rect::default()
-            },
             Kind::Grid(columns) => {
                 let rows = children.len().div_ceil(columns as usize);
                 let width = columns * widest + gaps(columns as usize);
@@ -827,37 +820,6 @@ impl Ui {
                 color,
                 Shape::Image(data, radius),
             ),
-            Kind::Spinner => {
-                let phase = (self.now / 100_000) as i16;
-                let dots = [
-                    (7, 0),
-                    (5, 5),
-                    (0, 7),
-                    (-5, 5),
-                    (-7, 0),
-                    (-5, -5),
-                    (0, -7),
-                    (5, -5),
-                ];
-                for (dot, (dx, dy)) in (0..).zip(dots) {
-                    let (x, y) = (
-                        rect.x + rect.width / 2 + dx - 2,
-                        rect.y + rect.height / 2 + dy - 2,
-                    );
-                    let alpha = (255 - (phase - dot).rem_euclid(8) * 30) as u8;
-                    draw(
-                        Rect {
-                            x,
-                            y,
-                            width: 4,
-                            height: 4,
-                        },
-                        color,
-                        Shape::Fill { radius: 2, alpha },
-                    );
-                }
-                self.animating = true;
-            }
             Kind::Shapes(ref shapes) => {
                 let (left, top) = (rect.x.max(clip.x), rect.y.max(clip.y));
                 let clip = Rect {
@@ -923,12 +885,11 @@ impl Ui {
             self.clip = content;
         }
         let content = turn(content, column);
-        let sizes: Vec<_> = children
+        let used = children
             .iter()
-            .map(|&child| turn(self.elements[child].size, column))
-            .collect();
-        let used = sizes.iter().map(|size| size.width).sum::<i16>()
-            + gap * (sizes.len() as i16 - 1).max(0);
+            .map(|&child| turn(self.elements[child].size, column).width)
+            .sum::<i16>()
+            + gap * (children.len() as i16 - 1).max(0);
         let shares: i16 = children
             .iter()
             .map(|&child| self.elements[child].grow)
@@ -943,7 +904,8 @@ impl Ui {
         };
         loop {
             let mut x = content.x - offset;
-            for (&child, size) in children.iter().zip(&sizes) {
+            for &child in &children {
+                let size = turn(self.elements[child].size, column);
                 let share = self.elements[child].grow;
                 let width = size.width
                     + if shares > 0 {

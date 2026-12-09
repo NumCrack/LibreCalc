@@ -5,6 +5,7 @@ use embedded_graphics::{pixelcolor::Rgb565, prelude::IntoStorage};
 use crate::mcu::{GPIOB, GPIOC, ahb_frequency, set_alternate_function, set_field};
 
 const PERIOD: u16 = 58;
+const PINS: [(usize, u32); 3] = [(GPIOB, 4), (GPIOB, 5), (GPIOC, 8)];
 
 pub struct Led {
     enabled: bool,
@@ -41,7 +42,7 @@ impl Led {
         timer.egr().write(|w| w.ug().update());
         timer.sr().write(|w| unsafe { w.bits(0) });
 
-        for (port, pin) in [(GPIOB, 4), (GPIOB, 5), (GPIOC, 8)] {
+        for (port, pin) in PINS {
             set_field(port, 0x04, pin, 1, 0);
             set_field(port, 0x08, pin * 2, 2, 0);
             set_field(port, 0x0C, pin * 2, 2, 0);
@@ -74,7 +75,7 @@ impl Led {
             if self.enabled {
                 timer.ccer().write(|w| unsafe { w.bits(0) });
                 timer.cr1().write(|w| w.cen().disabled());
-                for (port, pin) in [(GPIOB, 4), (GPIOB, 5), (GPIOC, 8)] {
+                for (port, pin) in PINS {
                     set_field(port, 0x00, pin * 2, 2, 3);
                 }
                 self.enabled = false;
@@ -91,7 +92,7 @@ impl Led {
             timer.ccr(channel).write(|w| unsafe { w.bits(compare) });
         }
         if !self.enabled {
-            for (port, pin) in [(GPIOB, 4), (GPIOB, 5), (GPIOC, 8)] {
+            for (port, pin) in PINS {
                 set_field(port, 0x00, pin * 2, 2, 2);
             }
             timer

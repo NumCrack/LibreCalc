@@ -48,10 +48,6 @@ pub fn coefficients_script(p: &str, x: &str) -> String {
     script
 }
 
-pub fn roots_script(x: &str) -> String {
-    format!("roots(lcfactor,{x})")
-}
-
 /// `-3/4`, `5`.
 pub fn parse_ratio(text: &str) -> Option<Ratio> {
     let text = text.trim();
@@ -73,10 +69,7 @@ pub fn parse_ratios(text: &str) -> Option<Vec<Ratio>> {
     if text.is_empty() {
         return Some(Vec::new());
     }
-    let inner = match text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
-        Some(inner) => inner,
-        None => text,
-    };
+    let inner = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')).unwrap_or(text);
     inner.split(',').map(parse_ratio).collect()
 }
 
@@ -157,14 +150,9 @@ pub fn factor(coefficients: &[Ratio], roots: &[Ratio], x: &str) -> Option<String
     let mut factors: Vec<(String, bool, u32)> = Vec::new(); // text, needs parentheses, power
     for &(a, b) in roots {
         let mut power = 0;
-        while primitive.len() > 1 {
-            match divide(&primitive, a, b) {
-                Some(quotient) => {
-                    primitive = quotient;
-                    power += 1;
-                }
-                None => break,
-            }
+        while primitive.len() > 1 && let Some(quotient) = divide(&primitive, a, b) {
+            primitive = quotient;
+            power += 1;
         }
         if power > 0 {
             let linear = polynomial(&[-a, b], x);

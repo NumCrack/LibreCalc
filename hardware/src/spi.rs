@@ -7,8 +7,7 @@ use crate::mcu::{
     set_field,
 };
 
-pub const EXTERNAL_FLASH_START: u32 = 0x9000_0000;
-pub const EXTERNAL_FLASH_END: u32 = 0x9080_0000;
+use crate::{EXTERNAL_FLASH_END, EXTERNAL_FLASH_START};
 
 const COMMAND_TIMEOUT: usize = 1_000_000;
 
@@ -67,7 +66,6 @@ pub fn initialize_spi() -> Result<(), &'static str> {
     }
 
     wait_controller_idle()?;
-    let ospi = unsafe { &*stm32h725::OCTOSPI1::ptr() };
     ospi.fcr().write(|w| unsafe { w.bits(0x1F) });
     ospi.cr()
         .write(|w| w.en().enabled().fmode().memory_mapped());

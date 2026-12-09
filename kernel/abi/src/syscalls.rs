@@ -56,6 +56,8 @@ macro_rules! syscall_definitions {
                 }
                 Ok(address as u32)
             }
+            /// # Safety
+            /// `address` must be a live allocation from `alloc`, with no remaining references.
             0x1B => unsafe fn free(address: u32) -> () {
                 crate::memory::free(owner, address as usize)?;
                 if owner != 0 {
@@ -117,6 +119,12 @@ macro_rules! syscall_definitions {
                 n0120_hardware::set_time(h, m, s);
                 Ok(())
             }
+            0x70 => fn usb_read(buffer: &mut [u8]) -> u32 {
+                crate::usb::read(owner, buffer)
+            }
+            0x71 => fn usb_write(buffer: &[u8]) -> u32 {
+                crate::usb::write(owner, buffer)
+            }
         }
     };
 }
@@ -125,6 +133,9 @@ pub trait Arg: Sized {
     const REGISTERS: usize;
 
     fn encode(self, registers: &mut [u32]);
+    /// # Safety
+    /// `check` must only approve valid, initialized memory for the returned reference's lifetime,
+    /// including exclusive access when its last argument is true.
     unsafe fn decode(
         registers: &[u32],
         check: impl FnOnce(u32, u32, bool) -> Result<(), Error>,
@@ -235,6 +246,8 @@ unsafe fn checked<T>(
 
 pub trait Ret: Sized {
     fn encode(self) -> u64;
+    /// # Safety
+    /// `raw` must encode a valid `Self`; returned references must remain valid for their lifetime.
     unsafe fn decode(raw: u64) -> Result<Self, Error>;
 }
 

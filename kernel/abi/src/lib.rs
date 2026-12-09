@@ -9,8 +9,8 @@ pub use app::{AppAllocator, AppHeader};
 pub mod syscalls;
 use n0120_hardware::Rect;
 
-pub const SETTINGS: u32 = 0x903F_0000;
-
 pub mod setting;
+
+pub const USB_PACKET_SIZE: usize = 64;
 
 crate::syscall_definitions!(app_calls);

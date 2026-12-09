@@ -395,7 +395,6 @@
     "elements": "Elements",
     "redox": "Redox",
     "units": "Units",
-    "settings": "Settings",
-    "hello": "UITest"
+    "settings": "Settings"
   }
 }

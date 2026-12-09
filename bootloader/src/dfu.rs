@@ -9,11 +9,14 @@ use embedded_graphics::{
 };
 use n0120_hardware::{
     Console, Display, EXTERNAL_FLASH_END, EXTERNAL_FLASH_START, INTERNAL_FLASH_END,
-    INTERNAL_FLASH_START, Key, STOCK_CPU_MHZ, USB_DEVICE_RELEASE, USB_PRODUCT,
+    INTERNAL_FLASH_START, Key, STOCK_CPU_MHZ, UsbBus,
     erase_external_flash, erase_internal_flash, initialize_spi, initialize_usb,
     program_external_flash, program_internal_flash, read_keyboard, reset, serial_number,
 };
-use usb_device::device::{StringDescriptors, UsbDeviceBuilder, UsbVidPid};
+use usb_device::{
+    bus::UsbBusAllocator,
+    device::{StringDescriptors, UsbDevice, UsbDeviceBuilder, UsbVidPid},
+};
 use usbd_dfu::{DFUClass, DFUManifestationError, DFUMemError, DFUMemIO};
 
 const TRANSFER_SIZE: u16 = 1024;
@@ -135,9 +138,26 @@ impl<const RECOVERY: bool> DFUMemIO for Flash<RECOVERY> {
     }
 }
 
+fn usb_device<'a>(
+    allocator: &'a UsbBusAllocator<UsbBus>,
+    serial: &'a [u8; 16],
+) -> UsbDevice<'a, UsbBus> {
+    UsbDeviceBuilder::new(allocator, UsbVidPid(0x0483, 0xA291))
+        .strings(&[StringDescriptors::default()
+            .manufacturer("NumCrack")
+            .product("NumWorks Calculator")
+            .serial_number(core::str::from_utf8(serial).unwrap())])
+        .unwrap()
+        .device_release(0x0120)
+        .max_packet_size_0(64)
+        .unwrap()
+        .build()
+}
+
 pub fn run(display: &mut Display) -> ! {
     let external = initialize_spi().is_ok();
-    let allocator = initialize_usb(STOCK_CPU_MHZ * 500_000);
+    let memory = cortex_m::singleton!(: [u32; 1024] = [0; 1024]).unwrap();
+    let allocator = initialize_usb(STOCK_CPU_MHZ * 500_000, memory);
     let mut class = DFUClass::new(
         &allocator,
         Flash::<false> {
@@ -158,17 +178,8 @@ pub fn run(display: &mut Display) -> ! {
         writeln!(log, "External flash unavailable").unwrap();
     }
     writeln!(log, "Press BACK to reboot").unwrap();
-    let mut serial = [0; 16];
-    let mut device = UsbDeviceBuilder::new(&allocator, UsbVidPid(0x0483, 0xA291))
-        .strings(&[StringDescriptors::default()
-            .manufacturer("NumCrack")
-            .product(USB_PRODUCT)
-            .serial_number(serial_number(&mut serial))])
-        .unwrap()
-        .device_release(USB_DEVICE_RELEASE)
-        .max_packet_size_0(64)
-        .unwrap()
-        .build();
+    let serial = serial_number();
+    let mut device = usb_device(&allocator, &serial);
 
     loop {
         for _ in 0..4096 {
@@ -184,7 +195,8 @@ pub fn run(display: &mut Display) -> ! {
 }
 
 pub fn recovery() -> ! {
-    let allocator = initialize_usb(64_000_000);
+    let memory = cortex_m::singleton!(: [u32; 1024] = [0; 1024]).unwrap();
+    let allocator = initialize_usb(64_000_000, memory);
     let mut class = DFUClass::new(
         &allocator,
         Flash::<true> {
@@ -193,17 +205,8 @@ pub fn recovery() -> ! {
             stored: 0,
         },
     );
-    let mut serial = [0; 16];
-    let mut device = UsbDeviceBuilder::new(&allocator, UsbVidPid(0x0483, 0xA291))
-        .strings(&[StringDescriptors::default()
-            .manufacturer("NumCrack")
-            .product(USB_PRODUCT)
-            .serial_number(serial_number(&mut serial))])
-        .unwrap()
-        .device_release(USB_DEVICE_RELEASE)
-        .max_packet_size_0(64)
-        .unwrap()
-        .build();
+    let serial = serial_number();
+    let mut device = usb_device(&allocator, &serial);
     loop {
         device.poll(&mut [&mut class]);
     }

@@ -86,6 +86,52 @@ impl Ui {
             });
     }
 
+    pub fn tabs(&mut self, labels: &[&str], selected: usize) -> Change<usize> {
+        let count = labels.len();
+        if count == 0 {
+            return Change(None);
+        }
+        let mut next = selected.min(count - 1);
+        for (key, step) in [(Key::Right, 1), (Key::Left, count - 1)] {
+            if self.take(key) {
+                next = (next + step) % count;
+            }
+        }
+        let Theme { accent, background, surface, secondary, .. } = self.theme;
+        self.row().padding(12, 4).gap(8).align(Align::Center).show(|ui| {
+            for (index, label) in labels.iter().enumerate() {
+                let (bg, fg) = if index == next {
+                    (accent, background)
+                } else {
+                    (surface, secondary)
+                };
+                ui.row()
+                    .background(bg)
+                    .radius(8)
+                    .padding(10, 4)
+                    .align(Align::Center)
+                    .show(|ui| {
+                        ui.text(label).font(Font::SmallStrong).color(fg);
+                    });
+            }
+        });
+        Change((next != selected).then_some(next))
+    }
+
+    pub fn card(&mut self, title: &str, color: u16, content: impl FnOnce(&mut Ui)) {
+        let surface = self.theme.surface;
+        self.column()
+            .focusable()
+            .background(surface)
+            .radius(10)
+            .padding(10, 8)
+            .gap(4)
+            .show(|ui| {
+                ui.text(title).font(Font::SmallStrong).color(color);
+                content(ui);
+            });
+    }
+
     pub fn button(&mut self, label: &str) -> Response {
         self.item(|ui| {
             ui.spacer();
@@ -157,14 +203,6 @@ impl Ui {
             - i16::from(response.focused && self.take(Key::Left));
         let next = (value + step).clamp(0, max);
         Change((next != value).then_some(next))
-    }
-
-    pub fn progress(&mut self, value: i16, max: i16) {
-        let Theme { track, accent, .. } = self.theme;
-        self.row().height(6).radius(3).background(track).show(|ui| {
-            ui.column().radius(3).background(accent).grow(value);
-            ui.column().grow(max - value);
-        });
     }
 
     pub fn divider(&mut self) {

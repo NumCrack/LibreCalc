@@ -739,15 +739,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "librecalc-hello"
-version = "0.1.0"
-dependencies = [
- "graphite-ui",
- "librecalc-abi",
- "n0120-hardware",
-]
-
-[[package]]
 name = "librecalc-home"
 version = "0.1.0"
 dependencies = [
@@ -775,26 +766,12 @@ dependencies = [
  "librecalc-i18n",
  "n0120-hardware",
  "stm32h7",
- "synopsys-usb-otg",
  "usb-device",
- "usbd-dfu",
 ]
 
 [[package]]
 name = "librecalc-math"
 version = "0.1.0"
-dependencies = [
- "libm",
-]
-
-[[package]]
-name = "librecalc-math-library"
-version = "0.1.0"
-dependencies = [
- "libm",
- "librecalc-abi",
- "librecalc-math",
-]
 
 [[package]]
 name = "librecalc-redox"
@@ -823,6 +800,15 @@ dependencies = [
  "graphite-ui",
  "librecalc-abi",
  "librecalc-i18n",
+ "n0120-hardware",
+]
+
+[[package]]
+name = "librecalc-usb"
+version = "0.1.0"
+dependencies = [
+ "graphite-ui",
+ "librecalc-abi",
  "n0120-hardware",
 ]
 

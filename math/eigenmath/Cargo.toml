@@ -3,7 +3,7 @@ name = "librecalc-eigenmath"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only AND BSD-2-Clause"
-description = "Eigenmath, the computer algebra system, as a backend for librecalc-math"
+description = "Eigenmath, the computer algebra system used by LibreCalc"
 
 [dependencies]
 librecalc-abi = { workspace = true }

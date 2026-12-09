@@ -130,37 +130,26 @@ impl Editor {
         }
     }
 
-    pub fn left(&mut self) {
-        let Some(pos) = self.pos.checked_sub(1) else {
-            if let Some((item, slot)) = self.path.pop() {
-                match slot {
-                    0 => self.pos = item,
-                    _ => self.enter(item, slot - 1, true),
-                }
-            }
-            return;
-        };
-        match &at(&mut self.root, &self.path)[pos] {
-            Item::Node(_, boxes) => {
-                let last = boxes.len() - 1;
-                self.enter(pos, last, true);
-            }
-            Item::Char(_) => self.pos = pos,
-        }
-    }
-
-    pub fn right(&mut self) {
-        let pos = self.pos;
+    pub fn horizontal(&mut self, right: bool) {
+        let pos = if right { self.pos } else { self.pos.wrapping_sub(1) };
         match at(&mut self.root, &self.path).get(pos) {
-            Some(Item::Node(..)) => self.enter(pos, 0, false),
-            Some(Item::Char(_)) => self.pos += 1,
+            Some(Item::Node(_, boxes)) => {
+                let slot = if right { 0 } else { boxes.len() - 1 };
+                self.enter(pos, slot, !right);
+            }
+            Some(Item::Char(_)) => self.pos = pos + usize::from(right),
             None => {
                 let Some((item, slot)) = self.path.pop() else {
                     return;
                 };
-                match &at(&mut self.root, &self.path)[item] {
-                    Item::Node(_, boxes) if slot + 1 < boxes.len() => self.enter(item, slot + 1, false),
-                    _ => self.pos = item + 1,
+                let Item::Node(_, boxes) = &at(&mut self.root, &self.path)[item] else {
+                    unreachable!()
+                };
+                let next = slot.wrapping_add_signed(if right { 1 } else { -1 });
+                if next < boxes.len() {
+                    self.enter(item, next, !right);
+                } else {
+                    self.pos = item + usize::from(right);
                 }
             }
         }
@@ -211,7 +200,7 @@ impl Editor {
         if pos > 0 {
             // Goes into a structure that holds something, removes anything else.
             if matches!(&row[pos - 1], Item::Node(_, boxes) if boxes.iter().any(|b| !b.is_empty())) {
-                self.left();
+                self.horizontal(false);
             } else {
                 row.remove(pos - 1);
                 self.pos -= 1;
@@ -268,79 +257,60 @@ fn write(row: &[Item], out: &mut String) {
 /// Reads the math library's and Eigenmath's text (`1/2·√3`, `x^(2)`, `root(3,x)`...) into a row.
 pub fn parse(text: &str) -> Row {
     fn group(chars: &mut impl Iterator<Item = char>) -> Row {
-        let mut row = Row::new();
-        while let Some(c) = chars.next() {
-            match c {
-                '(' => row.push(Item::Node(Kind::Paren(true), vec![group(chars)])),
-                ')' => break,
-                ' ' => {}
-                c => row.push(Item::Char(c)),
-            }
-        }
-        row
-    }
-    build(group(&mut text.chars()))
-}
-
-fn build(row: Row) -> Row {
-    let mut items = row
-        .into_iter()
-        .map(|item| match item {
-            Item::Node(kind, boxes) => Item::Node(kind, boxes.into_iter().map(build).collect()),
-            item => item,
+        let mut items = core::iter::from_fn(|| match chars.find(|&c| c != ' ')? {
+            '(' => Some(Item::Node(Kind::Paren(true), vec![group(chars)])),
+            ')' => None,
+            c => Some(Item::Char(c)),
         })
+        // An incomplete operand must not resume reading past this group's closing parenthesis.
+        .fuse()
         .peekable();
-    let mut out = Row::new();
-    while let Some(item) = items.next() {
-        match item {
-            Item::Char('/') => {
-                let start = operand_start(&out, out.len());
-                let numerator = unwrap(out.drain(start..).collect());
-                out.push(Item::Node(Kind::Fraction, vec![numerator, atom(&mut items)]));
-            }
-            Item::Char('^') => out.push(Item::Node(Kind::Power, vec![atom(&mut items)])),
-            Item::Char('√') => out.push(Item::Node(Kind::Sqrt, vec![atom(&mut items)])),
-            Item::Node(Kind::Paren(_), mut boxes) => {
-                let name = ["sqrt", "abs", "root"].into_iter().find(|name| {
-                    let start = out.len().wrapping_sub(name.len());
-                    out.get(start..).is_some_and(|end| {
-                        end.iter().zip(name.chars()).all(|(item, c)| matches!(item, Item::Char(d) if *d == c))
-                    }) && !matches!(out.get(start.wrapping_sub(1)), Some(Item::Char(c)) if c.is_alphabetic())
-                });
-                let content = boxes.remove(0);
-                let Some(name) = name else {
-                    out.push(Item::Node(Kind::Paren(true), vec![content]));
-                    continue;
-                };
-                out.truncate(out.len() - name.len());
-                out.push(match name {
-                    "sqrt" => Item::Node(Kind::Sqrt, vec![content]),
-                    "abs" => Item::Node(Kind::Abs, vec![content]),
-                    _ => {
-                        let comma = content.iter().position(|item| matches!(item, Item::Char(',')));
-                        let mut index = content;
-                        let radicand = comma.map_or(Row::new(), |comma| {
-                            let radicand = index.split_off(comma + 1);
-                            index.pop();
-                            radicand
-                        });
-                        Item::Node(Kind::Root, vec![index, radicand])
+        let mut out = Row::new();
+        while let Some(item) = items.next() {
+            match item {
+                Item::Char('/') => {
+                    let start = operand_start(&out, out.len());
+                    let mut numerator = out.split_off(start);
+                    if let [Item::Node(Kind::Paren(_), boxes)] = numerator.as_mut_slice() {
+                        numerator = core::mem::take(&mut boxes[0]);
                     }
-                });
+                    out.push(Item::Node(Kind::Fraction, vec![numerator, atom(&mut items)]));
+                }
+                Item::Char('^') => out.push(Item::Node(Kind::Power, vec![atom(&mut items)])),
+                Item::Char('√') => out.push(Item::Node(Kind::Sqrt, vec![atom(&mut items)])),
+                Item::Node(Kind::Paren(_), mut boxes) => {
+                    let name = ["sqrt", "abs", "root"].into_iter().find(|name| {
+                        let start = out.len().wrapping_sub(name.len());
+                        out.get(start..).is_some_and(|end| {
+                            end.iter().zip(name.chars()).all(|(item, c)| matches!(item, Item::Char(d) if *d == c))
+                        }) && !matches!(out.get(start.wrapping_sub(1)), Some(Item::Char(c)) if c.is_alphabetic())
+                    });
+                    let Some(name) = name else {
+                        out.push(Item::Node(Kind::Paren(true), boxes));
+                        continue;
+                    };
+                    out.truncate(out.len() - name.len());
+                    out.push(match name {
+                        "sqrt" => Item::Node(Kind::Sqrt, boxes),
+                        "abs" => Item::Node(Kind::Abs, boxes),
+                        _ => {
+                            let mut index = boxes.remove(0);
+                            let comma = index.iter().position(|item| matches!(item, Item::Char(',')));
+                            let radicand = comma.map_or(Row::new(), |comma| {
+                                let radicand = index.split_off(comma + 1);
+                                index.pop();
+                                radicand
+                            });
+                            Item::Node(Kind::Root, vec![index, radicand])
+                        }
+                    });
+                }
+                item => out.push(item),
             }
-            item => out.push(item),
         }
+        out
     }
-    out
-}
-
-/// `(x)` as `x`.
-fn unwrap(row: Row) -> Row {
-    match <[Item; 1]>::try_from(row) {
-        Ok([Item::Node(Kind::Paren(_), mut boxes)]) => boxes.remove(0),
-        Ok(item) => item.into(),
-        Err(row) => row,
-    }
+    group(&mut text.chars())
 }
 
 /// The operand after `/`, `^` or `√`: `-`, then a number, a name with its arguments, a box or
@@ -439,9 +409,10 @@ impl Laid {
 
     /// A one pixel line, as a staircase.
     fn line(&mut self, (x0, y0): (i16, i16), (x1, y1): (i16, i16), color: u16) {
+        let (x0, y0, x1, y1) = (i32::from(x0), i32::from(y0), i32::from(x1), i32::from(y1));
         let steps = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
         for step in 0..=steps {
-            self.fill(x0 + (x1 - x0) * step / steps, y0 + (y1 - y0) * step / steps, 1, 1, color);
+            self.fill((x0 + (x1 - x0) * step / steps) as i16, (y0 + (y1 - y0) * step / steps) as i16, 1, 1, color);
         }
     }
 
@@ -498,14 +469,14 @@ fn lay(row: &[Item], font: Font, cursor: Option<(&[(usize, usize)], usize)>, sty
                     Kind::Power | Kind::Root if slot == 0 => Font::Small,
                     _ => font,
                 };
-                let mut boxes: Vec<Laid> = (0..boxes.len())
+                let mut boxes = (0..boxes.len())
                     .map(|slot| lay(&boxes[slot], small(slot), inside(slot), style, true))
-                    .collect();
-                let content = boxes.pop().unwrap();
+                    .rev();
+                let content = boxes.next().unwrap();
                 let (top, bottom) = (-content.above, content.below);
                 match kind {
                     Kind::Fraction => {
-                        let numerator = boxes.pop().unwrap();
+                        let numerator = boxes.next().unwrap();
                         let width = numerator.width.max(content.width) + 4;
                         part.fill(1, 0, width - 2, 1, style.text);
                         let (x, y) = ((width - numerator.width) / 2, -2 - numerator.below);
@@ -521,7 +492,7 @@ fn lay(row: &[Item], font: Font, cursor: Option<(&[(usize, usize)], usize)>, sty
                         part.put(content, 1, 0);
                     }
                     Kind::Sqrt | Kind::Root => {
-                        let degree = boxes.pop();
+                        let degree = boxes.next();
                         let x = degree.as_ref().map_or(0, |degree| (degree.width - 3).max(0));
                         let (top, bottom) = (top - 3, bottom + 1);
                         part.line((x + 1, bottom - 4), (x + 3, bottom), style.text);

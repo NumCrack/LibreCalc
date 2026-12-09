@@ -10,15 +10,17 @@ struct Allocation {
     heap: bool,
 }
 
-pub const PAGE_SIZE: usize = 4096;
-pub const PAGE_COUNT: usize = 112;
-pub const APP_REGION_COUNT: usize = 14;
+pub const PAGE_SIZE: usize = n0120_hardware::APP_PAGE_SIZE as usize;
+pub const PAGE_COUNT: usize = (n0120_hardware::AXI_SRAM_SIZE
+    + n0120_hardware::DTCM_SIZE - n0120_hardware::KERNEL_DTCM_SIZE
+    + n0120_hardware::SRAM1_2_SIZE + n0120_hardware::ITCM_SIZE / 2) as usize / PAGE_SIZE;
+pub const APP_REGION_COUNT: usize = PAGE_COUNT / 8;
 
 pub const APP_RAM: [Range<usize>; 4] = [
     AXI_SRAM.start as usize..AXI_SRAM.end as usize,
-    DTCM.start as usize + 0x1_0000..DTCM.end as usize,
+    DTCM.start as usize + n0120_hardware::KERNEL_DTCM_SIZE as usize..DTCM.end as usize,
     SRAM1_2.start as usize..SRAM1_2.end as usize,
-    ITCM.start as usize + 0x8000..ITCM.end as usize,
+    ITCM.start as usize + n0120_hardware::ITCM_SIZE as usize / 2..ITCM.end as usize,
 ];
 
 struct Memory {
@@ -199,16 +201,13 @@ pub fn free(owner: u32, address: usize) -> Result<(), Error> {
 
         let slot = memory
             .allocations
-            .iter()
-            .position(|entry| match entry {
-                Some(allocation) => allocation.address == address,
-                None => false,
-            })
+            .iter_mut()
+            .find(|entry| entry.as_ref().is_some_and(|allocation| allocation.address == address))
             .ok_or(Error::EINVAL)?;
 
-        match &memory.allocations[slot] {
+        match slot {
             Some(allocation) if allocation.owner == owner && allocation.heap => {
-                memory.allocations[slot] = None;
+                *slot = None;
                 Ok(())
             }
             _ => Err(Error::EACCES),
