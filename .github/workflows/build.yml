@@ -92,6 +92,7 @@ jobs:
           token: ${{ secrets.LIBREHAX_DISPATCH_TOKEN }}
           repository: ${{ github.repository_owner }}/Librehax
           event-type: librecalc-updated
+          client-payload: '{"tag": "${{ github.ref_name }}"}'
 
       - name: Trigger Slothax-N0120 rebuild
         uses: peter-evans/repository-dispatch@v3
@@ -99,3 +100,4 @@ jobs:
           token: ${{ secrets.SLOTHAX_DISPATCH_TOKEN }}
           repository: ${{ github.repository_owner }}/Slothax-N0120
           event-type: librecalc-updated
+          client-payload: '{"tag": "${{ github.ref_name }}"}'
