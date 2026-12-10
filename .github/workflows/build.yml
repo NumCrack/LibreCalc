@@ -10,6 +10,7 @@ on:
 
 env:
   RUST_TOOLCHAIN: "1.98.1"
+  ARM_TOOLCHAIN: "14.2.rel1"
 
 jobs:
   build:
@@ -17,11 +18,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache ARM toolchain
+        id: arm-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/arm-gnu-toolchain
+          key: arm-gnu-toolchain-${{ env.ARM_TOOLCHAIN }}-${{ runner.os }}-${{ runner.arch }}
+
       - name: Install ARM toolchain
+        if: steps.arm-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc-arm-none-eabi binutils-arm-none-eabi python3
+          mkdir -p ~/arm-gnu-toolchain
+          curl -fsSL "https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_TOOLCHAIN}/binrel/arm-gnu-toolchain-${ARM_TOOLCHAIN}-x86_64-arm-none-eabi.tar.xz" \
+            | tar -xJ --strip-components=1 -C ~/arm-gnu-toolchain
+          rm -rf ~/arm-gnu-toolchain/share/doc ~/arm-gnu-toolchain/share/man ~/arm-gnu-toolchain/share/info
+
+      - name: Add ARM toolchain to PATH
+        run: |
+          echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
+          ~/arm-gnu-toolchain/bin/arm-none-eabi-gcc --version
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
