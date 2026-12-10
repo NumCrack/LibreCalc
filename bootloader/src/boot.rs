@@ -176,3 +176,74 @@ pub unsafe fn jump(stack: u32, reset: u32, vectors: Option<u32>) -> ! {
         );
     }
 }
+
+#[cfg(target_arch = "arm")]
+pub fn claim_boot_address() -> Result<(), ()> {
+    use stm32h7::stm32h725::FLASH;
+
+    const LIBRECALC: u16 = 0x0800;
+    const ROM_DFU: u16 = 0x1FF0;
+    const BOOT_PRG_VALUE: u32 = (ROM_DFU as u32) << 16 | LIBRECALC as u32;
+    const BOOT_PRG: *mut u32 = 0x5200_2044 as *mut u32;
+
+    let flash = unsafe { &*FLASH::ptr() };
+
+    let boot = flash.boot_cur().read();
+    if boot.boot_cm_add0().bits() == LIBRECALC && boot.boot_cm_add1().bits() == ROM_DFU {
+        return Ok(());
+    }
+
+    if flash.sr().read().bits() & ((1 << 0) | (1 << 2) | (1 << 3)) != 0
+        || flash.optsr_cur().read().opt_busy().bit_is_set()
+    {
+        return Err(());
+    }
+
+    cortex_m::interrupt::free(|_| {
+        flash.ccr().write(|w| unsafe { w.bits(0x0FFE_0000) });
+        flash.optccr().write(|w| w.clr_optchangeerr().set_bit());
+        cortex_m::asm::dsb();
+
+        if flash.cr().read().lock().bit_is_set() {
+            flash.keyr().write(|w| unsafe { w.bits(0x4567_0123) });
+            flash.keyr().write(|w| unsafe { w.bits(0xCDEF_89AB) });
+        }
+        if flash.optcr().read().optlock().bit_is_set() {
+            flash.optkeyr().write(|w| unsafe { w.bits(0x0819_2A3B) });
+            flash.optkeyr().write(|w| unsafe { w.bits(0x4C5D_6E7F) });
+        }
+        if flash.cr().read().lock().bit_is_set() || flash.optcr().read().optlock().bit_is_set() {
+            flash.optcr().modify(|_, w| w.optlock().set_bit());
+            flash.cr().modify(|_, w| w.lock().set_bit());
+            return Err(());
+        }
+
+        unsafe { write_volatile(BOOT_PRG, BOOT_PRG_VALUE) };
+        cortex_m::asm::dsb();
+        flash.optcr().modify(|_, w| w.optstart().set_bit());
+
+        let mut done = false;
+        for _ in 0..5_000_000 {
+            if flash.optsr_cur().read().opt_busy().bit_is_clear()
+                && flash.optcr().read().optstart().bit_is_clear()
+            {
+                done = true;
+                break;
+            }
+        }
+
+        flash.optcr().modify(|_, w| w.optlock().set_bit());
+        flash.cr().modify(|_, w| w.lock().set_bit());
+
+        let boot = flash.boot_cur().read();
+        if done
+            && flash.optsr_cur().read().optchangeerr().bit_is_clear()
+            && boot.boot_cm_add0().bits() == LIBRECALC
+            && boot.boot_cm_add1().bits() == ROM_DFU
+        {
+            Ok(())
+        } else {
+            Err(())
+        }
+    })
+}

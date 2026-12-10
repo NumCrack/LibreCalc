@@ -80,6 +80,8 @@ fn main() -> ! {
     backlight.set_level(Backlight::MAX_LEVEL);
     led.set_color(Rgb565::BLACK);
 
+    let _ = boot::claim_boot_address();
+
     if let Some(slot) = (0..boot::SLOT_STARTS.len()).find(|&slot| boot::exam_mode(slot)) {
         let _ = boot::boot_slot(boot::SLOT_STARTS[slot]);
     }

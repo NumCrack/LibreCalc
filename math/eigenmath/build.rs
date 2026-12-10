@@ -2,7 +2,8 @@
 use std::path::Path;
 
 fn main() {
-    let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/eigenmath");
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let vendor = Path::new(&manifest_dir).join("../../vendor/eigenmath");
     for file in ["eigenmath.c", "port.c", "port.h"] {
         println!("cargo:rerun-if-changed={}", vendor.join(file).display());
     }
