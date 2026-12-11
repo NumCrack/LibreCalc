@@ -27,6 +27,9 @@ use n0120_hardware::{
 };
 use stm32h7::stm32h725::{DBGMCU, FLASH};
 
+static LOGO: [u16; 48 * 48] = include_png_as_rgb565!("assets/logo.png");
+static TEXT: [u16; 211 * 32] = include_png_as_rgb565!("assets/text.png");
+
 // DO NOT REMOVE!!!!!!!! it WILL brick your calculator (from experience)
 #[unsafe(no_mangle)]
 #[unsafe(naked)]
@@ -97,13 +100,13 @@ fn main() -> ! {
         display
             .fill_contiguous(
                 &Rectangle::new(Point::new(25, 24), Size::new(48, 48)),
-                include_png_as_rgb565!("assets/logo.png").map(|p| Rgb565::from(RawU16::new(p))),
+                LOGO.iter().map(|&p| Rgb565::from(RawU16::new(p))),
             )
             .unwrap();
         display
             .fill_contiguous(
                 &Rectangle::new(Point::new(83, 32), Size::new(211, 32)),
-                include_png_as_rgb565!("assets/text.png").map(|p| Rgb565::from(RawU16::new(p))),
+                TEXT.iter().map(|&p| Rgb565::from(RawU16::new(p))),
             )
             .unwrap();
         for (row, label) in items.into_iter().enumerate() {
