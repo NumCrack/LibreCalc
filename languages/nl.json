@@ -590,6 +590,45 @@
     "hint_back": "Terug",
     "hint_ans": "Naar Ans"
   },
+  "probability": {
+    "continuous": "Continu",
+    "discrete": "Discreet",
+    "laws": [
+      "Normaal",
+      "Student-t",
+      "Chi-kwadraat",
+      "Fisher F",
+      "Exponentieel",
+      "Uniform",
+      "Binomiaal",
+      "Poisson",
+      "Geometrisch"
+    ],
+    "parameters": "parameters",
+    "mean": "Gemiddelde",
+    "deviation": "Standaardafwijking",
+    "freedom": "Vrijheidsgraden",
+    "rate": "Intensiteit",
+    "lower": "Ondergrens",
+    "upper": "Bovengrens",
+    "trials": "Aantal pogingen",
+    "success": "Kans op succes",
+    "next": "Volgende",
+    "number": "Voer een getal in voor {}",
+    "positive": "{} moet groter zijn dan 0",
+    "integer": "{} moet een geheel getal ≥ 0 zijn",
+    "probability": "{} moet tussen 0 en 1 liggen",
+    "order": "a moet kleiner zijn dan b",
+    "calculate": "Berekenen",
+    "kinds": [
+      "P(X ≤ a)",
+      "P(a ≤ X ≤ b)",
+      "P(X ≥ a)",
+      "Invers: P(X ≤ a) = p"
+    ],
+    "to_ans": "OK: opslaan in Ans",
+    "stored": "Opgeslagen in Ans"
+  },
   "apps": {
     "home": "Start",
     "calculation": "Rekenen",
@@ -601,6 +640,7 @@
     "grapher": "Grafieken",
     "sequences": "Rijen",
     "statistics": "Statistiek",
-    "solver": "Oplosser"
+    "solver": "Oplosser",
+    "probability": "Kansen"
   }
 }

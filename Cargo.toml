@@ -12,6 +12,7 @@ members = [
     "apps/usb",
     "apps/sequences",
     "apps/statistics",
+    "apps/probability",
     "bootloader",
     "hardware",
     "kernel",

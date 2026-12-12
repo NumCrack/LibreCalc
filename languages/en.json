@@ -590,6 +590,45 @@
     "hint_back": "Back",
     "hint_ans": "Store in Ans"
   },
+  "probability": {
+    "continuous": "Continuous",
+    "discrete": "Discrete",
+    "laws": [
+      "Normal",
+      "Student t",
+      "Chi²",
+      "Fisher F",
+      "Exponential",
+      "Uniform",
+      "Binomial",
+      "Poisson",
+      "Geometric"
+    ],
+    "parameters": "parameters",
+    "mean": "Mean",
+    "deviation": "Standard deviation",
+    "freedom": "Degrees of freedom",
+    "rate": "Rate",
+    "lower": "Lower bound",
+    "upper": "Upper bound",
+    "trials": "Number of trials",
+    "success": "Probability of success",
+    "next": "Next",
+    "number": "Enter a number for {}",
+    "positive": "{} must be greater than 0",
+    "integer": "{} must be a whole number ≥ 0",
+    "probability": "{} must be between 0 and 1",
+    "order": "a must be less than b",
+    "calculate": "Calculate",
+    "kinds": [
+      "P(X ≤ a)",
+      "P(a ≤ X ≤ b)",
+      "P(X ≥ a)",
+      "Inverse: P(X ≤ a) = p"
+    ],
+    "to_ans": "OK: store in Ans",
+    "stored": "Stored in Ans"
+  },
   "apps": {
     "home": "Home",
     "calculation": "Calculation",
@@ -601,6 +640,7 @@
     "grapher": "Grapher",
     "sequences": "Sequences",
     "statistics": "Statistics",
-    "solver": "Solver"
+    "solver": "Solver",
+    "probability": "Probability"
   }
 }

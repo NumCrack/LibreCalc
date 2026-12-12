@@ -590,6 +590,45 @@
     "hint_back": "Retour",
     "hint_ans": "Dans Ans"
   },
+  "probability": {
+    "continuous": "Continues",
+    "discrete": "Discrètes",
+    "laws": [
+      "Normale",
+      "Student",
+      "Khi²",
+      "Fisher",
+      "Exponentielle",
+      "Uniforme",
+      "Binomiale",
+      "Poisson",
+      "Géométrique"
+    ],
+    "parameters": "paramètres",
+    "mean": "Moyenne",
+    "deviation": "Écart type",
+    "freedom": "Degrés de liberté",
+    "rate": "Paramètre (taux)",
+    "lower": "Borne inférieure",
+    "upper": "Borne supérieure",
+    "trials": "Nombre d'essais",
+    "success": "Probabilité de succès",
+    "next": "Suivant",
+    "number": "Entrez un nombre pour {}",
+    "positive": "{} doit être strictement positif",
+    "integer": "{} doit être un entier ≥ 0",
+    "probability": "{} doit être entre 0 et 1",
+    "order": "a doit être inférieur à b",
+    "calculate": "Calculer",
+    "kinds": [
+      "P(X ≤ a)",
+      "P(a ≤ X ≤ b)",
+      "P(X ≥ a)",
+      "Inverse : P(X ≤ a) = p"
+    ],
+    "to_ans": "OK : stocker dans Ans",
+    "stored": "Stocké dans Ans"
+  },
   "apps": {
     "home": "Accueil",
     "calculation": "Calcul",
@@ -601,6 +640,7 @@
     "grapher": "Grapheur",
     "sequences": "Suites",
     "statistics": "Statistiques",
-    "solver": "Équations"
+    "solver": "Équations",
+    "probability": "Probabilités"
   }
 }
