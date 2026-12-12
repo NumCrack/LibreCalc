@@ -17,13 +17,6 @@ macro_rules! syscall_definitions {
             0x02 => fn reset() -> () {
                 n0120_hardware::reset()
             }
-            0x53 => fn leave_exam() -> () {
-                if !crate::usb::computer() {
-                    return Err(Error::EACCES);
-                }
-                crate::settings::set(librecalc_abi::setting::EXAM_MODE, 0)?;
-                n0120_hardware::reset()
-            }
             0x03 => fn power_off() -> () {
                 n0120_hardware::power_off()
             }
@@ -33,9 +26,6 @@ macro_rules! syscall_definitions {
             }
             0x11 => fn launch(app: u32) -> u32 {
                 let app = crate::process::app_at(app).ok_or(Error::EINVAL)?;
-                if !crate::process::allowed(app) {
-                    return Err(Error::EACCES);
-                }
                 *next = Some(crate::process::launch(owner, app)?);
                 Ok(0)
             }
@@ -91,18 +81,11 @@ macro_rules! syscall_definitions {
                 Ok(crate::settings::get(key))
             }
             0x51 => fn set_setting(key: u32, value: u32) -> () {
-                if key == librecalc_abi::setting::EXAM_MODE {
-                    return Err(Error::EACCES);
-                }
                 crate::settings::set(key, value)?;
                 if key == librecalc_abi::setting::BRIGHTNESS {
                     crate::keyboard::set_brightness(value);
                 }
                 Ok(())
-            }
-            0x52 => fn enter_exam() -> () {
-                crate::settings::set(librecalc_abi::setting::EXAM_MODE, 1)?;
-                n0120_hardware::reset()
             }
             0x60 => fn battery() -> u32 {
                 let percent = n0120_hardware::battery_percentage().map_err(|_| Error::EIO)?;
@@ -124,6 +107,21 @@ macro_rules! syscall_definitions {
             }
             0x71 => fn usb_write(buffer: &[u8]) -> u32 {
                 crate::usb::write(owner, buffer)
+            }
+            0x80 => fn store_read(key: &[u8], buffer: &mut [u8]) -> u32 {
+                crate::storage::read(owner, key, buffer)
+            }
+            0x81 => fn store_write(key: &[u8], data: &[u8]) -> () {
+                crate::storage::write(owner, key, data)
+            }
+            0x82 => fn store_delete(key: &[u8]) -> () {
+                crate::storage::delete(owner, key)
+            }
+            0x83 => fn store_key(index: u32, buffer: &mut [u8]) -> u32 {
+                crate::storage::key(owner, index, buffer)
+            }
+            0x84 => fn store_usage() -> u64 {
+                crate::storage::usage(owner)
             }
         }
     };

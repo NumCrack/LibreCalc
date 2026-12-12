@@ -14,8 +14,7 @@ use librecalc_abi::setting;
 librecalc_abi::app!(
     "apps.settings",
     main,
-    graphite_ui::app_icon(Icon::Calculator, 0),
-    EXAM
+    graphite_ui::app_icon(Icon::Calculator, 0)
 );
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -23,7 +22,6 @@ enum Page {
     Main,
     Precision,
     Time,
-    Exam,
     About,
     Contributors,
 }
@@ -66,7 +64,6 @@ fn main() -> u32 {
     let mut page = Page::Main;
     let mut precision_input = get_precision().to_string();
     let mut precision_error = false;
-    let mut confirm_exam = false;
 
     graphite_ui::run(|ui| {
         let s = Lang::current();
@@ -84,15 +81,10 @@ fn main() -> u32 {
             precision_error = false;
         }
 
-        let exam_active = setting(setting::EXAM_MODE) == Ok(1);
-        let now_ms = librecalc_abi::uptime().unwrap_or(0) / 1_000;
-        let led_on = exam_active && (now_ms / 400).is_multiple_of(2);
-
         let title = match page {
             Page::Main => s.t("settings.title"),
             Page::Precision => s.t("settings.precision_title"),
             Page::Time => s.t("settings.set_time"),
-            Page::Exam => s.t("settings.exam_mode"),
             Page::About => s.t("settings.about"),
             Page::Contributors => s.t("settings.contributors"),
         };
@@ -204,18 +196,6 @@ fn main() -> u32 {
                         page = Page::Time;
                     }
 
-                    let exam_status = if exam_active {
-                        s.t("settings.exam_on")
-                    } else {
-                        s.t("settings.exam_off")
-                    };
-                    if ui
-                        .list_row(Icon::CircleDashed, s.t("settings.exam_mode"), exam_status)
-                        .clicked
-                    {
-                        page = Page::Exam;
-                    }
-
                     if ui
                         .list_row(Icon::CircleDashed, s.t("settings.about"), "LibreCalc")
                         .clicked
@@ -310,46 +290,6 @@ fn main() -> u32 {
                     }
                 }
 
-                Page::Exam => {
-                    ui.row()
-                        .background(surface)
-                        .radius(10)
-                        .padding(10, 8)
-                        .gap(10)
-                        .align(Align::Center)
-                        .show(|ui| {
-                            ui.column()
-                                .width(14)
-                                .height(14)
-                                .radius(7)
-                                .background(if led_on { danger } else { secondary })
-                                .show(|_| {});
-                            ui.text(if exam_active {
-                                s.t("settings.exam_led_on")
-                            } else {
-                                s.t("settings.exam_led_off")
-                            })
-                            .font(Font::BodyStrong)
-                            .grow(1);
-                        });
-
-                    ui.text(if exam_active {
-                        s.t("settings.exam_leave_hint")
-                    } else {
-                        s.t("settings.exam_enter_hint")
-                    })
-                    .font(Font::Small)
-                    .color(secondary);
-
-                    if !exam_active && ui.button(s.t("settings.enable_exam")).clicked {
-                        confirm_exam = true;
-                    }
-
-                    if ui.button(s.t("settings.back")).clicked {
-                        page = Page::Main;
-                    }
-                }
-
                 Page::About => {
                     if ui
                         .list_row(
@@ -426,17 +366,5 @@ fn main() -> u32 {
                     }
                 }
             });
-
-        if confirm_exam {
-            let message = s.t("settings.exam_confirm_message");
-            let buttons = [s.t("settings.cancel"), s.t("settings.enable")];
-            ui.dialog(s.t("settings.exam_confirm_title"), message, &buttons)
-                .on_change(|picked| {
-                    confirm_exam = false;
-                    if picked == 1 {
-                        let _ = librecalc_abi::enter_exam();
-                    }
-                });
-        }
     })
 }

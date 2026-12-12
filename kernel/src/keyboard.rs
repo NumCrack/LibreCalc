@@ -56,8 +56,7 @@ pub fn wait_event(owner: u32, next: &mut Option<usize>, previous: u64, timeout_u
         if Key::OnOff.is_pressed(raw) {
             let level =
                 cortex_m::interrupt::free(|cs| SCREEN.borrow(cs).borrow().as_ref().unwrap().1);
-            let exam = crate::settings::get(librecalc_abi::setting::EXAM_MODE) == 1;
-            let backlight = n0120_hardware::standby(exam, level);
+            let backlight = n0120_hardware::standby(level);
             cortex_m::interrupt::free(|cs| {
                 SCREEN
                     .borrow(cs)

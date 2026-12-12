@@ -66,6 +66,28 @@ Apps use `librecalc_abi::usb_read` and `usb_write` with packets up to
 Pausing, closing or crashing the owning app disconnects and reconnects USB;
 the host must reopen the device. Command formats belong to the app and host.
 
+## Saved storage
+
+Apps can keep data across restarts with `librecalc_abi::store_read`, `store_write`,
+`store_delete`, `store_key` (to list keys) and `store_usage`. Each app sees only its own keys,
+which the kernel files under the app's name. Keys are 1 to 64 bytes and values up to 32 KiB.
+
+The data lives in the 1 MiB of external flash just below the settings (`STORAGE_START` in
+`hardware/src/mmio.rs`), so the firmware image can be at most 4 MiB − 1 MiB − 64 KiB.
+Flashing `librecalc.dfu` or `librecalc-ext.dfu` with DFU only erases what it writes, so
+updates keep saved data.
+
+The kernel keeps the settings there too, as one record under a reserved name no app can have.
+On the first boot after an update it copies them from the old settings log, then erases that log.
+
+The storage format is in `kernel/store`: a log of records with CRCs in two banks, built so
+that a power cut loses at most the write it interrupted. Its tests simulate flash and cut the
+power at random points:
+
+```sh
+cargo test -p librecalc-store --target x86_64-unknown-linux-gnu
+```
+
 ## License
 
 LibreCalc is licensed under the GNU General Public License version 3 only.

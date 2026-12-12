@@ -1,9 +1,5 @@
 {
   "ui": {
-    "leave_exam": "Quitter le mode examen ?",
-    "computer_connected": "Un ordinateur est branché.",
-    "no": "Non",
-    "yes": "Oui",
     "crashed": "{app} a planté",
     "crashed_why": "Elle a cessé de fonctionner et a été fermée.",
     "force_closed": "{app} a été fermée de force",
@@ -294,7 +290,6 @@
     "title": "Paramètres",
     "precision_title": "Chiffres significatifs",
     "set_time": "Régler l'heure",
-    "exam_mode": "Mode examen",
     "about": "À propos",
     "contributors": "Contributeurs",
     "radians": "Radians",
@@ -320,8 +315,6 @@
     "python_font": "Police Python",
     "language": "Langue",
     "time": "Heure",
-    "exam_on": "Activé",
-    "exam_off": "Désactivé",
     "power_off": "Éteindre",
     "precision_prompt": "Entrez une valeur entre 1 et 14 :",
     "precision_invalid": "Valeur invalide : choisissez un entier de 1 à 14.",
@@ -329,17 +322,9 @@
     "cancel": "Annuler",
     "current_time": "Heure actuelle",
     "back": "Retour",
-    "exam_led_on": "LED Examen : Clignotement actif",
-    "exam_led_off": "LED Examen : Éteinte",
-    "exam_leave_hint": "Branchez la calculatrice à un ordinateur pour quitter le mode examen.",
-    "exam_enter_hint": "La calculatrice redémarre. Seules les applications autorisées restent disponibles, et seul un ordinateur peut désactiver le mode examen.",
-    "enable_exam": "Activer le mode examen",
     "hardware": "Modèle",
     "battery": "Batterie",
-    "uptime": "Activité",
-    "exam_confirm_message": "Seul un ordinateur pourra le désactiver.",
-    "enable": "Activer",
-    "exam_confirm_title": "Activer le mode examen ?"
+    "uptime": "Activité"
   },
   "units": {
     "input_placeholder": "Ex: 1m + 1km -> cm",

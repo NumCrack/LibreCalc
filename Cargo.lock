@@ -764,6 +764,7 @@ dependencies = [
  "embedded-graphics",
  "librecalc-abi",
  "librecalc-i18n",
+ "librecalc-store",
  "n0120-hardware",
  "stm32h7",
  "usb-device",
@@ -792,6 +793,10 @@ dependencies = [
  "librecalc-i18n",
  "n0120-hardware",
 ]
+
+[[package]]
+name = "librecalc-store"
+version = "0.1.0"
 
 [[package]]
 name = "librecalc-units"

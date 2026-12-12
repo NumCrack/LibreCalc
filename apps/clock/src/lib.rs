@@ -9,7 +9,7 @@ use alloc::format;
 use graphite_ui::{Align, Font, Icon};
 use n0120_hardware::keyboard::Key;
 
-librecalc_abi::app!("apps.clock", main, graphite_ui::app_icon(Icon::Calculator, 0), EXAM);
+librecalc_abi::app!("apps.clock", main, graphite_ui::app_icon(Icon::Calculator, 0));
 
 fn main() -> u32 {
     let mut tab = 0;

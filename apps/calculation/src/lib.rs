@@ -10,8 +10,9 @@ use n0120_hardware::{
 extern crate alloc;
 
 mod editor;
+mod saved;
 
-use alloc::{format, string::String, vec, vec::Vec};
+use alloc::{format, string::String, vec};
 use editor::{Editor, Item, Style};
 use graphite_ui::{Command, Icon, Shape, color::*};
 use librecalc_abi::setting;
@@ -21,8 +22,7 @@ use librecalc_math::AngleMode;
 librecalc_abi::app!(
     "apps.calculation",
     main,
-    graphite_ui::app_icon(Icon::Calculator, AMBER_600),
-    EXAM
+    graphite_ui::app_icon(Icon::Calculator, AMBER_600)
 );
 
 const TOOLBOX: [&[&str]; 6] = [
@@ -89,7 +89,11 @@ fn main() -> u32 {
         .unwrap_or(0)
         .min(2) as usize;
     eigenmath::set_angle_mode([AngleMode::Rad, AngleMode::Deg, AngleMode::Grad][angle]);
-    let mut history: Vec<(String, Result<String, &str>, String)> = Vec::new();
+    let mut history = saved::load_history();
+    let mut variables = saved::load_variables();
+    for (name, value) in &variables {
+        let _ = eigenmath::assign(name, value);
+    }
     let (mut input, mut selected, mut menu) = (Editor::default(), None::<usize>, Menu::None);
     let mut added = false;
     graphite_ui::run(|ui| {
@@ -195,8 +199,7 @@ fn main() -> u32 {
                 eigenmath::eval(text, &mut out)
                     .map(|length| String::from_utf8_lossy(&out[..length]).into_owned())
             };
-            let result =
-                eval(expr).map_err(|error| s.list("calculation.errors")[error as usize - 1]);
+            let result = eval(expr).map_err(|error| error as usize - 1);
             let approx = result
                 .as_ref()
                 .ok()
@@ -207,12 +210,16 @@ fn main() -> u32 {
             if let Ok(exact) = &result {
                 for name in core::iter::once("Ans").chain(name) {
                     let _ = eigenmath::assign(name, exact);
+                    variables.retain(|(saved, _)| saved != name);
+                    variables.push((String::from(name), exact.clone()));
                 }
+                saved::save_variables(&variables);
             }
             if history.len() == 12 {
                 _ = history.remove(0);
             }
             history.push((String::from(line), result, approx));
+            saved::save_history(&history);
             (input, added) = (Editor::default(), !added);
         }
 
@@ -244,7 +251,10 @@ fn main() -> u32 {
                     };
                     let mut items = match result {
                         Ok(exact) => editor::parse(exact),
-                        Err(error) => error.chars().map(Item::Char).collect(),
+                        Err(error) => {
+                            let message = s.list("calculation.errors").get(*error).copied();
+                            message.unwrap_or("?").chars().map(Item::Char).collect()
+                        }
                     };
                     if !approx.is_empty() {
                         items.push(Item::Char('≈'));

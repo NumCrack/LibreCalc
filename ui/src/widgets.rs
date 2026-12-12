@@ -54,9 +54,6 @@ impl Ui {
                 if lock {
                     ui.icon(Icon::Lock).size(16).color(accent);
                 }
-                if librecalc_abi::setting(librecalc_abi::setting::EXAM_MODE) == Ok(1) {
-                    ui.icon(Icon::GraduationCap).size(16).color(accent);
-                }
                 ui.text(&clock).font(Font::SmallStrong).color(secondary);
                 ui.text("|").font(Font::SmallStrong).color(secondary);
                 ui.text(&battery).font(Font::SmallStrong).color(secondary);

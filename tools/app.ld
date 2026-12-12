@@ -59,4 +59,4 @@ ASSERT(__bss_end <= __app_ram + 0x1000, "app globals outgrew their page");
 ASSERT(__app_heap == __app_ram, "the allocator table must start the app's globals: is app!() missing?");
 ASSERT(__app_name - __app_header == 40, "the app header is 10 words: is __app_flags missing?");
 ASSERT(__app_flash % 0x1000 == 0, "app flash address must be page aligned");
-ASSERT(__app_flash >= 0x90000000 && __app_end <= 0x90400000 - 64K, "app is outside its flash range");
+ASSERT(__app_flash >= 0x90000000 && __app_end <= 0x90400000 - 64K - 1M, "app is outside its flash range");

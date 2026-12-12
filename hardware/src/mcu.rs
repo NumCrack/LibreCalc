@@ -389,7 +389,7 @@ pub fn power_off() -> ! {
     reset()
 }
 
-pub fn standby(exam: bool, level: u8) -> Backlight {
+pub fn standby(level: u8) -> Backlight {
     let row = u32::from(KEYBOARD_ROWS[Key::OnOff as usize / 6]);
     let released = || {
         while Key::OnOff.is_pressed(read_keyboard()) {}
@@ -411,16 +411,10 @@ pub fn standby(exam: bool, level: u8) -> Backlight {
     unsafe { write_volatile((exti + 0x88) as *mut u32, 1 << row) };
     set_field(exti, 0x00, row, 1, 1); // RTSR1: rising edge
     set_field(exti, 0x84, row, 1, 1); // CPUEMR1: wake-up event
-    if exam {
-        while unsafe { read_volatile((GPIOA + 0x10) as *const u32) } & 1 << row == 0 {
-            cortex_m::asm::wfe();
-        }
-    } else {
-        unsafe { cortex_m::Peripherals::steal().SCB }.set_sleepdeep();
-        // Through the trampoline: suspend turns off the external flash this code runs from.
-        unsafe { ((*TRAMPOLINE).suspend)() };
-        unsafe { cortex_m::Peripherals::steal().SCB }.clear_sleepdeep();
-    }
+    unsafe { cortex_m::Peripherals::steal().SCB }.set_sleepdeep();
+    // Through the trampoline: suspend turns off the external flash this code runs from.
+    unsafe { ((*TRAMPOLINE).suspend)() };
+    unsafe { cortex_m::Peripherals::steal().SCB }.clear_sleepdeep();
     set_field(exti, 0x84, row, 1, 0);
     set_field(exti, 0x00, row, 1, 0);
     set_field(GPIOA, 0x0C, row * 2, 2, 0);

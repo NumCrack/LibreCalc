@@ -16,8 +16,7 @@ use n0120_hardware::keyboard::Key;
 librecalc_abi::app!(
     "apps.elements",
     main,
-    graphite_ui::app_icon(Icon::CircleDashed, SKY_500),
-    EXAM
+    graphite_ui::app_icon(Icon::CircleDashed, SKY_500)
 );
 
 fn family_color(family: Family) -> u16 {

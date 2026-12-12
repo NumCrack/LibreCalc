@@ -6,8 +6,10 @@ import sys
 import zlib
 from pathlib import Path
 
-# Each 4 MiB firmware slot reserves its final 64 KiB for settings.
-FIRMWARE_CAPACITY = 4 * 1024 * 1024 - 64 * 1024
+# Each 4 MiB firmware slot ends with 1 MiB of saved storage, then 64 KiB of settings
+# (FIRMWARE_CAPACITY in hardware/src/mmio.rs). The image must stay out of both: DFU only
+# erases what it writes, so storage survives updates.
+FIRMWARE_CAPACITY = 4 * 1024 * 1024 - 1024 * 1024 - 64 * 1024
 
 assert len(sys.argv) in (4, 5), "Usage: pack_dfu.py BOOTLOADER TABLE [FIRMWARE] OUTPUT"
 bootloader, trampoline, *firmware, output = map(Path, sys.argv[1:])
@@ -30,7 +32,7 @@ def build_dfu(pairs, dest: Path):
 
 ext_pairs = []
 if firmware:
-    assert 0 < firmware[0].stat().st_size <= FIRMWARE_CAPACITY, "firmware overlaps settings or is empty"
+    assert 0 < firmware[0].stat().st_size <= FIRMWARE_CAPACITY, "firmware overlaps saved storage or is empty"
     ext_pairs = [(0x90000000, firmware[0])]
     build_dfu(ext_pairs, output.with_name(output.stem + "-ext.dfu"))
 

@@ -17,8 +17,7 @@ pub const PYTHON_FONT: u32 = 6;
 pub const LANGUAGE: u32 = 7;
 /// Luminosité (1..=15, 0 = défaut 8)
 pub const BRIGHTNESS: u32 = 8;
-/// 0 = Désactivé, 1 = Activé (Mode examen démo)
-pub const EXAM_MODE: u32 = 9;
+// 9 was exam mode, and devices may still hold a value for it: do not reuse it.
 /// Dernière heure réglée : (heures << 16) | (minutes << 8) | secondes
 pub const TIME: u32 = 10;
 pub const COUNT: usize = 11;

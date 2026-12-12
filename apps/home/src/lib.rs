@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use graphite_ui::{Align, Font, Icon, color::*};
 use librecalc_abi::AppHeader;
 
-librecalc_abi::app!("apps.home", main, graphite_ui::app_icon(Icon::BatteryFull, 0), EXAM);
+librecalc_abi::app!("apps.home", main, graphite_ui::app_icon(Icon::BatteryFull, 0));
 
 fn main() -> u32 {
     let mut headers = [0; 64];

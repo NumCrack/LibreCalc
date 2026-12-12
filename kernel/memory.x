@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Slot A is 4 MiB; its final 64 KiB hold persistent settings. */
 MEMORY
 {
   HEADER   : ORIGIN = 0x90000000, LENGTH = 1K
-  FLASH    : ORIGIN = 0x90000400, LENGTH = 4M - 64K - 1K
+  FLASH    : ORIGIN = 0x90000400, LENGTH = 4M - 64K - 1M - 1K
   RAM      : ORIGIN = 0x20000000, LENGTH = 56K
   STACK    : ORIGIN = 0x2000E000, LENGTH = 8K
 }

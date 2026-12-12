@@ -39,6 +39,11 @@ pub fn current() -> Option<(u32, Process)> {
     })
 }
 
+pub fn app(owner: u32) -> Option<&'static AppHeader> {
+    let slot = owner.checked_sub(1)? as usize;
+    cortex_m::interrupt::free(|cs| Some(PROCESSES.borrow(cs).borrow().get(slot)?.as_ref()?.app))
+}
+
 unsafe extern "C" {
     static __boot_app: u8;
     static __apps_start: u8;
@@ -47,11 +52,6 @@ unsafe extern "C" {
 
 fn app_flash() -> core::ops::Range<u32> {
     (&raw const __apps_start as u32)..(&raw const __apps_end as u32)
-}
-
-pub fn allowed(app: &AppHeader) -> bool {
-    crate::settings::get(librecalc_abi::setting::EXAM_MODE) != 1
-        || app.flags & librecalc_abi::app::EXAM != 0
 }
 
 pub fn init() {
@@ -84,12 +84,10 @@ pub fn apps(headers: &mut [u32]) -> u32 {
         let Some(app) = app_at(address) else {
             break;
         };
-        if allowed(app) {
-            if let Some(header) = headers.get_mut(count) {
-                *header = app.address();
-            }
-            count += 1;
+        if let Some(header) = headers.get_mut(count) {
+            *header = app.address();
         }
+        count += 1;
         address = (address + app.size).next_multiple_of(PAGE_SIZE as u32);
     }
     count as u32

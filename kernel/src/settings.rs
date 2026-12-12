@@ -1,50 +1,107 @@
 // SPDX-License-Identifier: GPL-3.0-only
+use core::cell::Cell;
+use cortex_m::interrupt::Mutex;
 use librecalc_abi::{Error, setting};
 use librecalc_i18n::Lang;
-use n0120_hardware::{SETTINGS_END, SETTINGS_SIZE, SETTINGS_START, TRAMPOLINE};
+use n0120_hardware::{SETTINGS_END, SETTINGS_START, TRAMPOLINE};
 
 // Trampoline sector 71 is slot A’s final 64 KiB erase block.
-const SETTINGS_ERASE_SECTOR: u32 = 71;
+const LEGACY_ERASE_SECTOR: u32 = 71;
+const SIZE: usize = setting::COUNT * 4;
+const SETTINGS: &[u8] = b"settings";
 
-fn records() -> impl Iterator<Item = [u32; 2]> {
+type Values = [u32; setting::COUNT];
+
+static VALUES: Mutex<Cell<Option<Values>>> = Mutex::new(Cell::new(None));
+
+fn default(key: usize) -> u32 {
+    match key as u32 {
+        setting::LANGUAGE => Lang::En as u32,
+        _ => 0,
+    }
+}
+
+fn legacy_records() -> impl Iterator<Item = [u32; 2]> {
     (SETTINGS_START..SETTINGS_END)
         .step_by(8)
         .map(|address| unsafe { (address as *const [u32; 2]).read_volatile() })
         .take_while(|[key, _]| *key != u32::MAX)
 }
 
-pub fn get(key: u32) -> u32 {
-    let default = match key {
-        setting::LANGUAGE => Lang::En as u32,
-        _ => 0,
+fn legacy_values() -> Values {
+    let mut values = core::array::from_fn(default);
+    for [key, value] in legacy_records() {
+        if let Some(slot) = values.get_mut(key as usize) {
+            *slot = value;
+        }
+    }
+    values
+}
+
+fn legacy_blank() -> bool {
+    (SETTINGS_START..SETTINGS_END)
+        .step_by(4)
+        .all(|address| unsafe { (address as *const u32).read_volatile() } == u32::MAX)
+}
+
+fn save(values: &Values) -> Result<(), Error> {
+    let mut bytes = [0; SIZE];
+    for (chunk, value) in bytes.chunks_exact_mut(4).zip(values) {
+        chunk.copy_from_slice(&value.to_le_bytes());
+    }
+    crate::storage::kernel_write(SETTINGS, &bytes)
+}
+
+pub fn init() {
+    let mut bytes = [0; SIZE];
+    let values = match crate::storage::kernel_read(SETTINGS, &mut bytes) {
+        Ok(length) => {
+            let saved = (length as usize).min(SIZE) / 4;
+            let mut values: Values = core::array::from_fn(default);
+            for (value, chunk) in values[..saved].iter_mut().zip(bytes.chunks_exact(4)) {
+                *value = u32::from_le_bytes(chunk.try_into().unwrap());
+            }
+            values
+        }
+        Err(Error::ENOENT) => {
+            let values = legacy_values();
+            if save(&values).is_err() {
+                set_values(values);
+                return;
+            }
+            values
+        }
+        Err(_) => {
+            set_values(legacy_values());
+            return;
+        }
     };
-    records()
-        .filter(|[saved, _]| *saved == key)
-        .last()
-        .map_or(default, |[_, value]| value)
+    set_values(values);
+    if !legacy_blank() {
+        unsafe { ((*TRAMPOLINE).erase_sector)(LEGACY_ERASE_SECTOR) };
+    }
+}
+
+fn set_values(values: Values) {
+    cortex_m::interrupt::free(|cs| VALUES.borrow(cs).set(Some(values)));
+}
+
+fn values() -> Values {
+    cortex_m::interrupt::free(|cs| VALUES.borrow(cs).get()).expect("settings not initialized")
+}
+
+pub fn get(key: u32) -> u32 {
+    values().get(key as usize).copied().unwrap_or(0)
 }
 
 pub fn set(key: u32, value: u32) -> Result<(), Error> {
-    if key as usize >= setting::COUNT {
-        return Err(Error::EINVAL);
+    let mut values = values();
+    let slot = values.get_mut(key as usize).ok_or(Error::EINVAL)?;
+    if *slot == value {
+        return Ok(());
     }
-    let used_bytes = records().count() as u32 * 8;
-    if used_bytes < SETTINGS_SIZE {
-        return write(SETTINGS_START + used_bytes, [key, value]);
-    }
-    let mut values: [u32; setting::COUNT] = core::array::from_fn(|other| get(other as u32));
-    values[key as usize] = value;
-    unsafe { ((*TRAMPOLINE).erase_sector)(SETTINGS_ERASE_SECTOR) };
-    for ((address, key), value) in (SETTINGS_START..).step_by(8).zip(0..).zip(values) {
-        write(address, [key, value])?;
-    }
-    Ok(())
-}
-
-fn write(address: u32, record: [u32; 2]) -> Result<(), Error> {
-    unsafe { ((*TRAMPOLINE).write_memory)(address as *mut u8, record.as_ptr().cast(), 8) };
-    if unsafe { (address as *const [u32; 2]).read_volatile() } != record {
-        return Err(Error::EIO);
-    }
+    *slot = value;
+    save(&values)?;
+    set_values(values);
     Ok(())
 }

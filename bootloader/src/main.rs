@@ -85,7 +85,7 @@ fn main() -> ! {
 
     let _ = boot::claim_boot_address();
 
-    if let Some(slot) = (0..boot::SLOT_STARTS.len()).find(|&slot| boot::exam_mode(slot)) {
+    if let Some(slot) = (0..boot::SLOT_STARTS.len()).find(|&slot| boot::epsilon_exam_mode(slot)) {
         let _ = boot::boot_slot(boot::SLOT_STARTS[slot]);
     }
 

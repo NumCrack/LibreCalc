@@ -1,9 +1,5 @@
 {
   "ui": {
-    "leave_exam": "Leave exam mode?",
-    "computer_connected": "A computer is connected.",
-    "no": "No",
-    "yes": "Yes",
     "crashed": "{app} crashed",
     "crashed_why": "It stopped working and was closed.",
     "force_closed": "{app} was force closed",
@@ -294,7 +290,6 @@
     "title": "Settings",
     "precision_title": "Significant figures",
     "set_time": "Set time",
-    "exam_mode": "Exam mode",
     "about": "About",
     "contributors": "Contributors",
     "radians": "Radians",
@@ -320,8 +315,6 @@
     "python_font": "Python font",
     "language": "Language",
     "time": "Time",
-    "exam_on": "Active",
-    "exam_off": "Off",
     "power_off": "Shut down",
     "precision_prompt": "Enter a value between 1 and 14:",
     "precision_invalid": "Invalid value: enter an integer from 1 to 14.",
@@ -329,17 +322,9 @@
     "cancel": "Cancel",
     "current_time": "Current time",
     "back": "Back",
-    "exam_led_on": "Exam LED: Blinking",
-    "exam_led_off": "Exam LED: Off",
-    "exam_leave_hint": "Connect the calculator to a computer to leave exam mode.",
-    "exam_enter_hint": "The calculator restarts. Only allowed apps stay available, and only a computer can turn exam mode off.",
-    "enable_exam": "Enable exam mode",
     "hardware": "Hardware",
     "battery": "Battery",
-    "uptime": "Uptime",
-    "exam_confirm_message": "Only a computer can turn it off again.",
-    "enable": "Enable",
-    "exam_confirm_title": "Enable exam mode?"
+    "uptime": "Uptime"
   },
   "units": {
     "input_placeholder": "Ex: 1m + 1km -> cm",

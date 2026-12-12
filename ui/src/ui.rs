@@ -131,7 +131,6 @@ pub struct Ui {
     exit: Option<u32>,
     entrance: Option<i16>,
     failed: Option<(u32, Error)>,
-    leave_exam: bool,
 }
 
 pub struct Response {
@@ -224,25 +223,10 @@ pub fn run(mut app: impl FnMut(&mut Ui)) -> u32 {
             ui.repaint_at,
         ) = (ui.theme.text, 0, 0, 0, SCREEN, false, u64::MAX);
         ui.commands.clear();
-        let exam = Key::Computer.is_pressed(ui.keys)
-            && librecalc_abi::setting(setting::EXAM_MODE) == Ok(1);
-        ui.leave_exam = Key::Computer.is_pressed(ui.held) && (ui.leave_exam || exam);
         let background = ui.theme.background;
         ui.column().background(background).show(|ui| {
             app(ui);
             let s = Lang::current();
-            if ui.leave_exam {
-                let buttons = [s.t("ui.no"), s.t("ui.yes")];
-                if let Some(picked) = ui
-                    .dialog(s.t("ui.leave_exam"), s.t("ui.computer_connected"), &buttons)
-                    .0
-                {
-                    ui.leave_exam = false;
-                    if picked == 1 {
-                        let _ = librecalc_abi::leave_exam();
-                    }
-                }
-            }
             let Some((failed, error)) = ui.failed else {
                 return;
             };

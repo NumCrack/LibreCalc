@@ -4,8 +4,8 @@ use core::ptr::read_volatile;
 #[cfg(target_arch = "arm")]
 use core::{arch::asm, ptr::write_volatile};
 use n0120_hardware::{
-    AXI_SRAM, DTCM, EXTERNAL_FLASH_START, FIRMWARE_CAPACITY, FIRMWARE_HEADER_SIZE,
-    FIRMWARE_SLOT_SIZE, SETTINGS_SIZE, initialize_spi,
+    AXI_SRAM, DTCM, EXTERNAL_FLASH_START, FIRMWARE_HEADER_SIZE, FIRMWARE_SLOT_SIZE, SETTINGS_SIZE,
+    SLOT_CAPACITY, initialize_spi,
 };
 #[cfg(target_arch = "arm")]
 use n0120_hardware::{
@@ -29,7 +29,7 @@ pub fn get_slot(slot: usize) -> Option<(&'static str, [u8; 8])> {
     let image_length = u32::from_le_bytes(header[4..8].try_into().unwrap());
     let magic = u32::from_le_bytes(header[8..12].try_into().unwrap());
     let repeated_magic = u32::from_le_bytes(header[28..32].try_into().unwrap());
-    if magic != repeated_magic || !(0x28..=FIRMWARE_CAPACITY).contains(&image_length) {
+    if magic != repeated_magic || !(0x28..=SLOT_CAPACITY).contains(&image_length) {
         return None;
     }
 
@@ -47,31 +47,21 @@ pub fn get_slot(slot: usize) -> Option<(&'static str, [u8; 8])> {
     Some((name, version))
 }
 
-pub fn exam_mode(slot: usize) -> bool {
-    let Some((name, _)) = get_slot(slot) else {
+/// When the slot runs Epsilon in exam mode, the bootloader boots it without a menu
+/// This may not be entirely safe
+pub fn epsilon_exam_mode(slot: usize) -> bool {
+    let Some(("Epsilon", _)) = get_slot(slot) else {
         return false;
     };
     let settings_end = SLOT_STARTS[slot] + FIRMWARE_SLOT_SIZE;
-    let settings_start = settings_end - SETTINGS_SIZE;
-    if name == "Epsilon" {
-        // Epsilon’s exam log starts 1 KiB into its persistent area.
-        let value = (settings_start + 0x400..settings_end)
-            .step_by(2)
-            .rev()
-            .map(|address| unsafe { read_volatile(address as *const u16) })
-            .find(|value| *value != u16::MAX)
-            .unwrap_or(0);
-        value & 0x8000 == 0 && (value & 1 == 1 || (1..=11).contains(&(value >> 1)))
-    } else {
-        // LibreCalc
-        (settings_start..settings_end)
-            .step_by(8)
-            .map(|address| unsafe { read_volatile(address as *const [u32; 2]) })
-            .take_while(|[key, _]| *key != u32::MAX)
-            .filter(|[key, _]| *key == 9)
-            .last()
-            .is_some_and(|[_, value]| value == 1)
-    }
+    // Epsilon’s exam log starts 1 KiB into its persistent area.
+    let value = (settings_end - SETTINGS_SIZE + 0x400..settings_end)
+        .step_by(2)
+        .rev()
+        .map(|address| unsafe { read_volatile(address as *const u16) })
+        .find(|value| *value != u16::MAX)
+        .unwrap_or(0);
+    value & 0x8000 == 0 && (value & 1 == 1 || (1..=11).contains(&(value >> 1)))
 }
 
 #[cfg(target_arch = "arm")]
@@ -88,7 +78,7 @@ pub fn boot_slot(base: u32) -> Result<(), &'static str> {
         return Err("invalid initial stack pointer");
     }
     if reset & 1 == 0
-        || !(base + FIRMWARE_HEADER_SIZE..base + FIRMWARE_CAPACITY).contains(&(reset & !1))
+        || !(base + FIRMWARE_HEADER_SIZE..base + SLOT_CAPACITY).contains(&(reset & !1))
     {
         return Err("invalid reset address for this slot");
     }

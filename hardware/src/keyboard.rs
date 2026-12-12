@@ -288,7 +288,7 @@ keys! {
     Ans = 51 => ["", "", "", ""] => ["Ans", "Ans"],
     EXE = 52,
     // the kernel reports SHIFT and ALPHA (once or locked) for the presses in each scan.
-    // Computer is held while a computer is connected (in exam mode, it may end the exam).
+    // Computer is held while a computer is connected.
     Computer = 60,
     ShiftOn = 61,
     AlphaOn = 62,

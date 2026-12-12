@@ -1,9 +1,5 @@
 {
   "ui": {
-    "leave_exam": "Examenmodus verlaten?",
-    "computer_connected": "Er is een computer aangesloten.",
-    "no": "Nee",
-    "yes": "Ja",
     "crashed": "{app} is gecrasht",
     "crashed_why": "De app werkte niet meer en is gesloten.",
     "force_closed": "{app} is geforceerd gesloten",
@@ -294,7 +290,6 @@
     "title": "Instellingen",
     "precision_title": "Significante cijfers",
     "set_time": "Tijd instellen",
-    "exam_mode": "Examenmodus",
     "about": "Over",
     "contributors": "Bijdragers",
     "radians": "Radialen",
@@ -320,8 +315,6 @@
     "python_font": "Python-lettertype",
     "language": "Taal",
     "time": "Tijd",
-    "exam_on": "Actief",
-    "exam_off": "Uit",
     "power_off": "Uitschakelen",
     "precision_prompt": "Voer een waarde tussen 1 en 14 in:",
     "precision_invalid": "Ongeldige waarde: voer een geheel getal van 1 tot 14 in.",
@@ -329,17 +322,9 @@
     "cancel": "Annuleren",
     "current_time": "Huidige tijd",
     "back": "Terug",
-    "exam_led_on": "Examenlampje: knippert",
-    "exam_led_off": "Examenlampje: uit",
-    "exam_leave_hint": "Sluit de rekenmachine aan op een computer om de examenmodus te verlaten.",
-    "exam_enter_hint": "De rekenmachine herstart. Alleen toegestane apps blijven beschikbaar, en alleen een computer kan de examenmodus uitschakelen.",
-    "enable_exam": "Examenmodus inschakelen",
     "hardware": "Model",
     "battery": "Batterij",
-    "uptime": "Bedrijfstijd",
-    "exam_confirm_message": "Alleen een computer kan hem weer uitschakelen.",
-    "enable": "Inschakelen",
-    "exam_confirm_title": "Examenmodus inschakelen?"
+    "uptime": "Bedrijfstijd"
   },
   "units": {
     "input_placeholder": "Bijv. 1m + 1km -> cm",

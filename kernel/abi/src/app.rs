@@ -6,7 +6,6 @@ use core::{
 };
 
 pub const APP_MAGIC: u32 = u32::from_le_bytes(*b"LCAP");
-pub const EXAM: u32 = 1;
 pub struct AppAllocator(UnsafeCell<rlsf::Tlsf<'static, u16, u8, 15, 8>>);
 
 unsafe impl Sync for AppAllocator {}
@@ -59,6 +58,7 @@ pub struct AppHeader {
     pub icon: u32,
     pub icon_size: u32,
     pub ram_size: u32,
+    /// Reserved: always 0.
     pub flags: u32,
     pub magic_end: u32,
 }
@@ -92,7 +92,7 @@ impl AppHeader {
 
 #[macro_export]
 macro_rules! app {
-    ($name:literal, $main:path, $icon:expr $(, $flag:ident)*) => {
+    ($name:literal, $main:path, $icon:expr) => {
         #[allow(non_upper_case_globals)]
         #[unsafe(no_mangle)]
         #[unsafe(link_section = ".rodata.app_name")]
@@ -106,7 +106,7 @@ macro_rules! app {
         #[allow(non_upper_case_globals)]
         #[unsafe(no_mangle)]
         #[unsafe(link_section = ".rodata.app_flags")]
-        static __app_flags: u32 = 0 $(| $crate::app::$flag)*;
+        static __app_flags: u32 = 0; // reserved
 
         #[unsafe(no_mangle)]
         extern "C" fn _start() -> ! {
