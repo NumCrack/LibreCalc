@@ -14,6 +14,7 @@ use n0120_hardware::{
     Console, Display, FAST_CPU_MHZ, initialize_battery, initialize_keyboard, initialize_rtc,
     initialize_system, initialize_timer,
 };
+mod clipboard;
 mod keyboard;
 mod memory;
 mod process;

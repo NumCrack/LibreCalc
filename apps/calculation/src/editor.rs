@@ -130,6 +130,16 @@ impl Editor {
         }
     }
 
+    pub fn paste(&mut self, text: &str) {
+        if self.text().len() + text.len() > 160 {
+            return;
+        }
+        let items = parse(text);
+        let (pos, count) = (self.pos, items.len());
+        at(&mut self.root, &self.path).splice(pos..pos, items);
+        self.pos += count;
+    }
+
     pub fn horizontal(&mut self, right: bool) {
         let pos = if right { self.pos } else { self.pos.wrapping_sub(1) };
         match at(&mut self.root, &self.path).get(pos) {

@@ -14,7 +14,7 @@ mod saved;
 
 use alloc::{format, string::String, vec};
 use editor::{Editor, Item, Style};
-use graphite_ui::{Command, Icon, Shape, color::*};
+use graphite_ui::{Command, Icon, Shape, color::*, shared};
 use librecalc_abi::setting;
 use librecalc_eigenmath as eigenmath;
 use librecalc_math::AngleMode;
@@ -90,7 +90,13 @@ fn main() -> u32 {
         .min(2) as usize;
     eigenmath::set_angle_mode([AngleMode::Rad, AngleMode::Deg, AngleMode::Grad][angle]);
     let mut history = saved::load_history();
-    let mut variables = saved::load_variables();
+    if shared::variables().is_empty() {
+        for (name, value) in saved::load_variables() {
+            shared::set_variable(&name, &value);
+        }
+    }
+    saved::forget_variables();
+    let mut variables = shared::variables();
     for (name, value) in &variables {
         let _ = eigenmath::assign(name, value);
     }
@@ -107,6 +113,15 @@ fn main() -> u32 {
         let mut calculate = false;
         if menu != Menu::None {
             // The open menu takes the keys.
+        } else if ui.take_copy() {
+            match selected.map(|row| &history[row]) {
+                Some((_, Ok(result), _)) => shared::copy(result),
+                Some((expr, ..)) => shared::copy(expr),
+                None => shared::copy(&input.text()),
+            }
+        } else if let Some(text) = ui.take_paste() {
+            selected = None;
+            input.paste(&text);
         } else if ui.take(Key::Back) {
             if input.root.is_empty() {
                 ui.exit(0)
@@ -183,6 +198,13 @@ fn main() -> u32 {
         }
 
         if calculate && !input.root.is_empty() {
+            let latest = shared::variables();
+            for (name, value) in &latest {
+                if !variables.contains(&(name.clone(), value.clone())) {
+                    let _ = eigenmath::assign(name, value);
+                }
+            }
+            variables = latest;
             let line = input.text();
             let line = line.trim();
             let (expr, name) = match line
@@ -212,8 +234,8 @@ fn main() -> u32 {
                     let _ = eigenmath::assign(name, exact);
                     variables.retain(|(saved, _)| saved != name);
                     variables.push((String::from(name), exact.clone()));
+                    shared::set_variable(name, exact);
                 }
-                saved::save_variables(&variables);
             }
             if history.len() == 12 {
                 _ = history.remove(0);
@@ -340,10 +362,7 @@ fn main() -> u32 {
                     }
                 }),
             Menu::Variables => {
-                let names = [
-                    "Ans", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
-                    "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
-                ];
+                let names = shared::VARIABLES;
                 ui.menu(s.t("calculation.variables"), &names)
                     .on_change(|picked| {
                         menu = Menu::None;

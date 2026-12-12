@@ -12,7 +12,7 @@ macro_rules! syscall_definitions {
                 copy(env!("CARGO_PKG_VERSION"), buffer)
             }
             0x01 => fn abi_version(buffer: &mut [u8]) -> &str {
-                copy("1.0.0", buffer)
+                copy("1.1.0", buffer)
             }
             0x02 => fn reset() -> () {
                 n0120_hardware::reset()
@@ -122,6 +122,28 @@ macro_rules! syscall_definitions {
             }
             0x84 => fn store_usage() -> u64 {
                 crate::storage::usage(owner)
+            }
+            /// Storage that every app shares, such as the variables A to Z: same rules as `store_read`.
+            0x85 => fn shared_read(key: &[u8], buffer: &mut [u8]) -> u32 {
+                crate::storage::shared_read(owner, key, buffer)
+            }
+            0x86 => fn shared_write(key: &[u8], data: &[u8]) -> () {
+                crate::storage::shared_write(owner, key, data)
+            }
+            0x87 => fn shared_delete(key: &[u8]) -> () {
+                crate::storage::shared_delete(owner, key)
+            }
+            0x88 => fn shared_key(index: u32, buffer: &mut [u8]) -> u32 {
+                crate::storage::shared_key(owner, index, buffer)
+            }
+            /// Copies the clipboard's text into `buffer` and returns its whole length, which may
+            /// be larger than `buffer`. The clipboard lasts until the calculator restarts.
+            0x90 => fn clipboard_read(buffer: &mut [u8]) -> u32 {
+                crate::clipboard::read(buffer)
+            }
+            /// Replaces the clipboard's text. `EMSGSIZE` above `CLIPBOARD_SIZE` bytes.
+            0x91 => fn clipboard_write(data: &[u8]) -> () {
+                crate::clipboard::write(data)
             }
         }
     };

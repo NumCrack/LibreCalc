@@ -10,6 +10,7 @@ static STORE: Mutex<Cell<Option<Store>>> = Mutex::new(Cell::new(None));
 /// The name the kernel files its own records under. App names end at their first NUL, so no app
 /// can have it.
 const KERNEL: &[u8] = b"\0kernel";
+const SHARED: &[u8] = b"\0shared";
 
 struct Region;
 
@@ -93,6 +94,26 @@ pub fn usage(owner: u32) -> Result<u64, Error> {
         let (used, capacity) = store.usage(region);
         Ok(u64::from(used) | u64::from(capacity) << 32)
     })
+}
+
+pub fn shared_read(owner: u32, key: &[u8], buffer: &mut [u8]) -> Result<u32, Error> {
+    name(owner)?;
+    with(|store, region| store.read(region, SHARED, key, buffer))
+}
+
+pub fn shared_write(owner: u32, key: &[u8], data: &[u8]) -> Result<(), Error> {
+    name(owner)?;
+    with(|store, region| store.write(region, SHARED, key, data))
+}
+
+pub fn shared_delete(owner: u32, key: &[u8]) -> Result<(), Error> {
+    name(owner)?;
+    with(|store, region| store.delete(region, SHARED, key))
+}
+
+pub fn shared_key(owner: u32, index: u32, buffer: &mut [u8]) -> Result<u32, Error> {
+    name(owner)?;
+    with(|store, region| store.key(region, SHARED, index, buffer))
 }
 
 pub fn kernel_read(key: &[u8], buffer: &mut [u8]) -> Result<u32, Error> {

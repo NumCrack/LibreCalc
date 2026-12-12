@@ -226,6 +226,13 @@ impl Ui {
             });
         });
         let mut next = String::from(value);
+        if response.focused && self.take_copy() {
+            crate::shared::copy(value);
+        }
+        if let Some(pasted) = response.focused.then(|| self.take_paste()).flatten() {
+            next.push_str(&pasted);
+            return Change(Some(next));
+        }
         match response.focused.then(|| self.typed(InputMode::Text)).flatten() {
             Some(typed) => next.push_str(typed),
             None if response.focused && self.take(Key::Backspace) => _ = next.pop(),

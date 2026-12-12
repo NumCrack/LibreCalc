@@ -77,13 +77,8 @@ pub fn load_history() -> Vec<Entry> {
     entries().unwrap_or_default()
 }
 
-pub fn save_variables(variables: &[(String, String)]) {
-    let mut out = vec![FORMAT];
-    for (name, value) in variables {
-        put(&mut out, name);
-        put(&mut out, value);
-    }
-    let _ = librecalc_abi::store_write(VARIABLES, &out);
+pub fn forget_variables() {
+    let _ = librecalc_abi::store_delete(VARIABLES);
 }
 
 pub fn load_variables() -> Vec<(String, String)> {

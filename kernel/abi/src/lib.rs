@@ -12,5 +12,6 @@ use n0120_hardware::Rect;
 pub mod setting;
 
 pub const USB_PACKET_SIZE: usize = 64;
+pub const CLIPBOARD_SIZE: usize = 1024;
 
 crate::syscall_definitions!(app_calls);

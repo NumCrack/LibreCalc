@@ -6,6 +6,7 @@ extern crate alloc;
 use alloc::string::String;
 use n0120_hardware::Rect;
 
+pub mod shared;
 mod ui;
 mod widgets;
 pub use ui::{Align, Response, Theme, Ui, run};

@@ -94,3 +94,14 @@ LibreCalc is licensed under the GNU General Public License version 3 only.
 See [LICENSE](LICENSE).
 
 The LibreCalc Project is not affiliated with, or endorsed by NumWorks SAS.
+
+## Shared variables and clipboard
+
+The variables `Ans` and `A` to `Z` belong to every app: `graphite_ui::shared::{variable,
+set_variable, variables}` read and write them, as text in the calculation app's syntax. They are
+kept with `shared_read`, `shared_write`, `shared_delete` and `shared_key`, which work like the
+`store_*` calls on keys all apps share.
+
+The clipboard (`clipboard_read`, `clipboard_write`, at most `CLIPBOARD_SIZE` bytes) lives in RAM
+until the calculator restarts. In every app, SHIFT + x,n,t copies and SHIFT + toolbox pastes:
+`Ui::take_copy` and `Ui::take_paste` report those presses, and text fields handle them already.
