@@ -428,6 +428,37 @@
     "step": "Step",
     "table_settings": "Table settings"
   },
+  "sequences": {
+    "list": "Sequences",
+    "table": "Table",
+    "graph": "Graph",
+    "type": "Type",
+    "kinds": [
+      "Explicit",
+      "Recursive, order 1",
+      "Recursive, order 2"
+    ],
+    "expression": "Expression",
+    "initial": "Initial term",
+    "start": "First index n0",
+    "sum": "Sum of terms",
+    "sequence": "Sequence",
+    "none": "No sequence defined",
+    "missing": "Initial term missing",
+    "syntax": "Syntax error",
+    "unknown": "Unknown name: {name}",
+    "complex": "Too complex",
+    "switch": "Tabs",
+    "open": "Open",
+    "quit": "Quit",
+    "tabs": "Tabs",
+    "insert": "Insert",
+    "change": "Change",
+    "scroll": "Scroll",
+    "zoom": "Zoom",
+    "last": "Last index",
+    "trace": "Trace"
+  },
   "apps": {
     "home": "Home",
     "calculation": "Calculation",
@@ -436,6 +467,7 @@
     "redox": "Redox",
     "units": "Units",
     "settings": "Settings",
-    "grapher": "Grapher"
+    "grapher": "Grapher",
+    "sequences": "Sequences"
   }
 }

@@ -428,6 +428,37 @@
     "step": "Pas",
     "table_settings": "Réglages du tableau"
   },
+  "sequences": {
+    "list": "Suites",
+    "table": "Tableau",
+    "graph": "Graphique",
+    "type": "Type",
+    "kinds": [
+      "Explicite",
+      "Récurrente, ordre 1",
+      "Récurrente, ordre 2"
+    ],
+    "expression": "Expression",
+    "initial": "Terme initial",
+    "start": "Premier indice n0",
+    "sum": "Somme des termes",
+    "sequence": "Suite",
+    "none": "Aucune suite définie",
+    "missing": "Terme initial manquant",
+    "syntax": "Erreur de syntaxe",
+    "unknown": "Nom inconnu : {name}",
+    "complex": "Trop complexe",
+    "switch": "Onglets",
+    "open": "Ouvrir",
+    "quit": "Quitter",
+    "tabs": "Onglets",
+    "insert": "Insérer",
+    "change": "Modifier",
+    "scroll": "Défiler",
+    "zoom": "Zoom",
+    "last": "Dernier indice",
+    "trace": "Suivre"
+  },
   "apps": {
     "home": "Accueil",
     "calculation": "Calcul",
@@ -436,6 +467,7 @@
     "redox": "Redox",
     "units": "Unites",
     "settings": "Paramètres",
-    "grapher": "Grapheur"
+    "grapher": "Grapheur",
+    "sequences": "Suites"
   }
 }

@@ -1,0 +1,20 @@
+[package]
+name = "librecalc-sequences"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+test = false
+bench = false
+
+[dependencies]
+n0120-hardware.workspace = true
+librecalc-i18n.workspace = true
+graphite-ui.workspace = true
+graphite-plot.workspace = true
+librecalc-numeric.workspace = true
+librecalc-abi.workspace = true
+libm = "0.2"

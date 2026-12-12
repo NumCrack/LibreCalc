@@ -428,6 +428,37 @@
     "step": "Stap",
     "table_settings": "Tabelinstellingen"
   },
+  "sequences": {
+    "list": "Rijen",
+    "table": "Tabel",
+    "graph": "Grafiek",
+    "type": "Type",
+    "kinds": [
+      "Expliciet",
+      "Recursief, orde 1",
+      "Recursief, orde 2"
+    ],
+    "expression": "Uitdrukking",
+    "initial": "Beginterm",
+    "start": "Eerste index n0",
+    "sum": "Som van termen",
+    "sequence": "Rij",
+    "none": "Geen rij gedefinieerd",
+    "missing": "Beginterm ontbreekt",
+    "syntax": "Syntaxfout",
+    "unknown": "Onbekende naam: {name}",
+    "complex": "Te complex",
+    "switch": "Tabbladen",
+    "open": "Openen",
+    "quit": "Sluiten",
+    "tabs": "Tabbladen",
+    "insert": "Invoegen",
+    "change": "Wijzigen",
+    "scroll": "Scrollen",
+    "zoom": "Zoom",
+    "last": "Laatste index",
+    "trace": "Volgen"
+  },
   "apps": {
     "home": "Start",
     "calculation": "Rekenen",
@@ -436,6 +467,7 @@
     "redox": "Redox",
     "units": "Eenheden",
     "settings": "Instellingen",
-    "grapher": "Grafieken"
+    "grapher": "Grafieken",
+    "sequences": "Rijen"
   }
 }

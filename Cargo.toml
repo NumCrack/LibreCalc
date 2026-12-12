@@ -9,6 +9,7 @@ members = [
     "apps/settings",
     "apps/home",
     "apps/usb",
+    "apps/sequences",
     "bootloader",
     "hardware",
     "kernel",
