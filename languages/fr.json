@@ -377,6 +377,57 @@
       "Grandeur derivee"
     ]
   },
+  "grapher": {
+    "tabs": [
+      "Fonctions",
+      "Graphique",
+      "Tableau"
+    ],
+    "tabs_hint": "Changer",
+    "back_tabs": "Onglets",
+    "open": "Ouvrir",
+    "quit": "Quitter",
+    "options": "Options",
+    "next": "Suivante",
+    "empty": "Vide",
+    "hidden": "Masquée",
+    "syntax": "Erreur de syntaxe",
+    "unknown": "Nom inconnu : {name}",
+    "too_complex": "Trop complexe",
+    "circular": "Définition circulaire",
+    "hide": "Masquer",
+    "show": "Afficher",
+    "clear": "Effacer",
+    "see_graph": "Voir le graphique",
+    "nothing": "Aucune fonction à afficher",
+    "navigate": "Naviguer",
+    "trace": "Suivre",
+    "lower": "Borne inférieure",
+    "upper": "Borne supérieure",
+    "root": "Zéro",
+    "minimum": "Minimum",
+    "maximum": "Maximum",
+    "intersection": "Intersection",
+    "integral": "Intégrale",
+    "derivative": "Nombre dérivé",
+    "window": "Fenêtre",
+    "calculate": "Calculer",
+    "not_found": "Rien trouvé à l'écran",
+    "move": "Déplacer",
+    "confirm": "Valider",
+    "cancel": "Annuler",
+    "zoom": "Zoom",
+    "menu": "Menu",
+    "intersect_with": "Intersection avec",
+    "auto": "Auto",
+    "standard": "Standard",
+    "trig": "Trigo",
+    "settings": "Réglages",
+    "columns": "Colonnes",
+    "start": "x début",
+    "step": "Pas",
+    "table_settings": "Réglages du tableau"
+  },
   "apps": {
     "home": "Accueil",
     "calculation": "Calcul",
@@ -384,6 +435,7 @@
     "elements": "Elements",
     "redox": "Redox",
     "units": "Unites",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "grapher": "Grapheur"
   }
 }

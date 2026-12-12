@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#![no_std]
+
+extern crate alloc;
+
+mod functions;
+mod graph;
+mod saved;
+mod table;
+
+use alloc::{format, string::String, vec::Vec};
+use functions::{Functions, NAMES, Problem};
+use graph::Graph;
+use graphite_plot::CURVES;
+use graphite_ui::{Align, Font, Icon, Ui, color::*};
+use librecalc_abi::setting;
+use librecalc_i18n::Lang;
+use librecalc_numeric::Angle;
+use n0120_hardware::keyboard::Key;
+use saved::Saved;
+use table::Table;
+
+librecalc_abi::app!(
+    "apps.grapher",
+    main,
+    graphite_ui::app_icon(Icon::ChartSpline, BLUE_500)
+);
+
+/// Changes are saved once nothing changed for this long (µs), so typing doesn't wear the flash.
+const SAVE_DELAY: u64 = 1_500_000;
+
+const FUNCTIONS: usize = 0;
+const GRAPH: usize = 1;
+
+struct App {
+    tab: usize,
+    inside: bool,
+    functions: Functions,
+    graph: Graph,
+    table: Table,
+    row: usize,
+    row_menu: Option<usize>,
+    angle: Angle,
+    changed_at: Option<u64>,
+    saved: Vec<u8>,
+}
+
+fn main() -> u32 {
+    let angle = Angle::from_setting(librecalc_abi::setting(setting::ANGLE_UNIT).unwrap_or(0));
+    let (saved, bytes) = saved::load().unwrap_or_else(|| {
+        let saved = Saved {
+            functions: Vec::new(),
+            window: Graph::default_window(),
+            start: "0".into(),
+            step: "1".into(),
+        };
+        (saved, Vec::new())
+    });
+    let functions = Functions::new(saved.functions, angle);
+    let mut app = App {
+        tab: FUNCTIONS,
+        // It opens on the tab bar, as Back from any tab returns there.
+        inside: false,
+        functions,
+        graph: Graph::new(saved.window),
+        table: Table::new(saved.start, saved.step),
+        row: 0,
+        row_menu: None,
+        angle,
+        changed_at: None,
+        saved: bytes,
+    };
+    graphite_ui::run(|ui| frame(ui, &mut app))
+}
+
+impl App {
+    fn save(&mut self) {
+        let saved = Saved {
+            functions: self
+                .functions
+                .items
+                .iter()
+                .map(|item| (item.text.clone(), item.visible))
+                .collect(),
+            window: self.graph.window,
+            start: self.table.start_text.clone(),
+            step: self.table.step_text.clone(),
+        };
+        saved::write(saved::encode(&saved), &mut self.saved);
+        self.changed_at = None;
+    }
+
+    fn enter(&mut self, ui: &mut Ui) {
+        self.inside = true;
+        match self.tab {
+            FUNCTIONS => ui.set_focus(self.row),
+            GRAPH => self.graph.enter(&self.functions),
+            _ => {}
+        }
+    }
+
+    fn leave(&mut self) {
+        self.inside = false;
+        self.save();
+    }
+}
+
+fn frame(ui: &mut Ui, app: &mut App) {
+    let s = Lang::current();
+    let mut changed = false;
+    if !app.inside {
+        if ui.take(Key::Back) {
+            app.save();
+            ui.exit(0);
+        }
+        if ui.take(Key::Down) || ui.take(Key::OK) || ui.take(Key::EXE) {
+            app.enter(ui);
+        }
+        ui.take(Key::Up);
+    } else {
+        let leave = match app.tab {
+            FUNCTIONS => functions_keys(ui, app),
+            GRAPH => app.graph.keys(ui, &app.functions, &mut changed),
+            _ => app.table.keys(ui, &app.functions),
+        };
+        if leave {
+            app.leave();
+        }
+    }
+
+    ui.status_bar(s.t("apps.grapher"));
+    let tabs = s.list("grapher.tabs");
+    let accent = ui.theme.accent;
+    if app.inside {
+        ui.theme.accent = ui.theme.secondary;
+    }
+    if let Some(tab) = ui.tabs(tabs, app.tab).0 {
+        app.tab = tab;
+    }
+    ui.theme.accent = accent;
+    let inside = app.inside;
+    let hints: Vec<(&str, &str)> = match app.tab {
+        _ if !inside => [
+            ("←→", "grapher.tabs_hint"),
+            ("OK", "grapher.open"),
+            ("Back", "grapher.quit"),
+        ]
+        .into(),
+        FUNCTIONS => [
+            ("OK", "grapher.options"),
+            ("EXE", "grapher.next"),
+            ("Back", "grapher.back_tabs"),
+        ]
+        .into(),
+        GRAPH => app.graph.hints(&app.functions).into(),
+        _ => app.table.hints(&app.functions),
+    };
+    match app.tab {
+        FUNCTIONS => functions_screen(ui, app, &mut changed),
+        GRAPH => app.graph.show(ui, &app.functions, inside),
+        _ => app.table.show(ui, &app.functions, inside),
+    }
+    let hints: Vec<(&str, &str)> = hints
+        .into_iter()
+        .map(|(key, action)| (key, s.t(action)))
+        .collect();
+    ui.hints(&hints);
+
+    app.graph.menus(ui, &app.functions, app.angle, &mut changed);
+    app.table.menu(ui, &mut changed);
+    row_menu(ui, app, &mut changed);
+
+    let now = librecalc_abi::uptime().unwrap_or(0);
+    if changed {
+        app.changed_at.get_or_insert(now);
+    }
+    if let Some(at) = app.changed_at {
+        let due = at + SAVE_DELAY;
+        if now >= due {
+            app.save();
+        } else {
+            ui.repaint_after((due - now) / 1000 + 1);
+        }
+    }
+}
+
+fn functions_keys(ui: &mut Ui, app: &mut App) -> bool {
+    if app.row_menu.is_some() {
+        return false;
+    }
+    app.row = ui.focus.min(NAMES.len() - 1);
+    ui.take(Key::Left);
+    ui.take(Key::Right);
+    if ui.take(Key::Back) || (app.row == 0 && ui.take(Key::Up)) {
+        return true;
+    }
+    if ui.take(Key::OK) {
+        app.row_menu = Some(app.row);
+    } else if ui.take(Key::EXE) && app.row + 1 < NAMES.len() {
+        app.row += 1;
+        ui.set_focus(app.row);
+    }
+    false
+}
+
+fn problem_text(problem: &Problem) -> String {
+    let s = Lang::current();
+    match problem {
+        Problem::Syntax => s.t("grapher.syntax").into(),
+        Problem::Unknown(name) => s.t("grapher.unknown").replace("{name}", name),
+        Problem::TooComplex => s.t("grapher.too_complex").into(),
+        Problem::Circular => s.t("grapher.circular").into(),
+    }
+}
+
+fn functions_screen(ui: &mut Ui, app: &mut App, changed: &mut bool) {
+    let s = Lang::current();
+    let theme = ui.theme;
+    let inside = app.inside;
+    let mut edited = None;
+    let functions = &app.functions;
+    ui.column()
+        .scroll()
+        .grow(1)
+        .padding(10, 4)
+        .gap(4)
+        .show(|ui| {
+            for (index, item) in functions.items.iter().enumerate() {
+                let label = format!("{}(x)=", NAMES[index]);
+                let swatch = if functions.plotted(index) {
+                    CURVES[index]
+                } else {
+                    theme.track
+                };
+                ui.row().gap(8).align(Align::Center).show(|ui| {
+                    ui.column().width(4).height(24).radius(2).background(swatch);
+                    ui.column().grow(1).gap(2).show(|ui| {
+                        if inside {
+                            ui.math_field(&label, s.t("grapher.empty"), &item.text)
+                                .on_change(|text| edited = Some((index, text)));
+                        } else {
+                            ui.row()
+                                .background(theme.surface)
+                                .radius(10)
+                                .padding(10, 8)
+                                .gap(5)
+                                .show(|ui| {
+                                    ui.text(&label).color(theme.secondary);
+                                    match item.text.is_empty() {
+                                        true => {
+                                            _ = ui.text(s.t("grapher.empty")).color(theme.secondary)
+                                        }
+                                        false => _ = ui.text(&item.text),
+                                    }
+                                });
+                        }
+                        if let Some(problem) = &item.problem {
+                            ui.text(&problem_text(problem))
+                                .font(Font::Small)
+                                .color(RED_500);
+                        } else if !item.visible && !item.text.is_empty() {
+                            ui.text(s.t("grapher.hidden"))
+                                .font(Font::Small)
+                                .color(theme.secondary);
+                        }
+                    });
+                });
+            }
+        });
+    if let Some((index, text)) = edited {
+        app.functions.set_text(index, text);
+        *changed = true;
+    }
+}
+
+fn row_menu(ui: &mut Ui, app: &mut App, changed: &mut bool) {
+    let Some(index) = app.row_menu else { return };
+    let s = Lang::current();
+    let toggle = s.t(if app.functions.items[index].visible {
+        "grapher.hide"
+    } else {
+        "grapher.show"
+    });
+    let items = [toggle, s.t("grapher.clear"), s.t("grapher.see_graph")];
+    let title = format!("{}(x)", NAMES[index]);
+    let Some(picked) = picker(ui, &title, &items, 1) else {
+        return;
+    };
+    app.row_menu = None;
+    match picked {
+        Some(0) => app.functions.toggle(index),
+        Some(1) => app.functions.set_text(index, String::new()),
+        Some(_) => {
+            app.save();
+            app.tab = GRAPH;
+            app.graph.select(index);
+            app.enter(ui);
+            return;
+        }
+        None => return,
+    }
+    *changed = true;
+}
+
+/// A panel of buttons from the bottom, in `columns`. Some(Some(index)) when one is picked,
+/// Some(None) when it is closed with Back.
+pub(crate) fn picker(
+    ui: &mut Ui,
+    title: &str,
+    items: &[&str],
+    columns: i16,
+) -> Option<Option<usize>> {
+    let (surface, track, secondary) = (ui.theme.surface, ui.theme.track, ui.theme.secondary);
+    let (mut picked, mut back) = (None, false);
+    ui.overlay(Align::End)
+        .background(surface)
+        .radius(16)
+        .padding(14, 12)
+        .gap(8)
+        .show(|ui| {
+            ui.theme.surface = track;
+            ui.text(title).font(Font::SmallStrong).color(secondary);
+            ui.grid(columns).gap(6).show(|ui| {
+                for (index, item) in items.iter().enumerate() {
+                    ui.button(item).on_click(|| picked = Some(index));
+                }
+            });
+            back = ui.take(Key::Back);
+        });
+    ui.theme.surface = surface;
+    picked.map(Some).or(back.then_some(None))
+}

@@ -1,0 +1,16 @@
+[package]
+name = "librecalc-grapher"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+graphite-plot.workspace = true
+graphite-ui.workspace = true
+libm = "0.2"
+librecalc-abi.workspace = true
+librecalc-i18n.workspace = true
+librecalc-numeric.workspace = true
+n0120-hardware.workspace = true

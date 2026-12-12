@@ -200,6 +200,10 @@ pub enum Shape {
     Text(String, Font),
     Icon(Icon),
     Image(&'static [u8], u16), // (données RGB565 little-endian, rayon des coins)
+    /// One vertical run of pixels per column, from the left of `rect`: (top, bottom) rows,
+    /// inclusive, from the top of `rect`; empty where top > bottom. Each run is `width` pixels
+    /// wide. A whole plotted curve is one of these.
+    Columns { runs: alloc::vec::Vec<(i16, i16)>, width: u8, alpha: u8 },
 }
 
 library! {
@@ -253,6 +257,16 @@ library! {
                     let font = &ICONS[match rect.width { 16 => 0, 20 => 1, _ => 2 }];
                     canvas.glyph(font, &font.glyphs[icon as usize], rect.x.into(), rect.y.into(), color);
                 }
+                Shape::Columns { ref runs, width, alpha } => {
+                    let left = i32::from(rect.x);
+                    for (index, &(start, end)) in runs.iter().enumerate() {
+                        let (start, end) = (rect.y.saturating_add(start).max(top), rect.y.saturating_add(end).min(bottom - 1));
+                        let x = left + index as i32;
+                        for y in start..=end {
+                            canvas.span(y.into(), x, x + i32::from(width), color, alpha.into());
+                        }
+                    }
+                }
                 Shape::Image(data, radius) => {
                     let w = usize::from(rect.width.max(0) as u16);
                     for y in rect.y.max(top)..(rect.y + rect.height).min(bottom) {
@@ -303,4 +317,5 @@ pub mod color {
     pub const AMBER_600: u16 = rgb(0xD97706);
     pub const VIOLET_500: u16 = rgb(0x8B5CF6);
     pub const ROSE_500: u16 = rgb(0xF43F5E);
+    pub const RED_500: u16 = rgb(0xEF4444);
 }

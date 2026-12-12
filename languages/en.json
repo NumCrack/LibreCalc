@@ -377,6 +377,57 @@
       "Derived quantity"
     ]
   },
+  "grapher": {
+    "tabs": [
+      "Functions",
+      "Graph",
+      "Table"
+    ],
+    "tabs_hint": "Switch",
+    "back_tabs": "Tabs",
+    "open": "Open",
+    "quit": "Quit",
+    "options": "Options",
+    "next": "Next",
+    "empty": "Empty",
+    "hidden": "Hidden",
+    "syntax": "Syntax error",
+    "unknown": "Unknown name: {name}",
+    "too_complex": "Too complex",
+    "circular": "Circular definition",
+    "hide": "Hide",
+    "show": "Show",
+    "clear": "Clear",
+    "see_graph": "See graph",
+    "nothing": "No function to show",
+    "navigate": "Navigate",
+    "trace": "Trace",
+    "lower": "Lower bound",
+    "upper": "Upper bound",
+    "root": "Root",
+    "minimum": "Minimum",
+    "maximum": "Maximum",
+    "intersection": "Intersection",
+    "integral": "Integral",
+    "derivative": "Derivative",
+    "window": "Window",
+    "calculate": "Calculate",
+    "not_found": "Nothing found in view",
+    "move": "Move",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "zoom": "Zoom",
+    "menu": "Menu",
+    "intersect_with": "Intersection with",
+    "auto": "Auto",
+    "standard": "Standard",
+    "trig": "Trig",
+    "settings": "Settings",
+    "columns": "Columns",
+    "start": "x start",
+    "step": "Step",
+    "table_settings": "Table settings"
+  },
   "apps": {
     "home": "Home",
     "calculation": "Calculation",
@@ -384,6 +435,7 @@
     "elements": "Elements",
     "redox": "Redox",
     "units": "Units",
-    "settings": "Settings"
+    "settings": "Settings",
+    "grapher": "Grapher"
   }
 }

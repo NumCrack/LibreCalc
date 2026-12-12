@@ -2,6 +2,7 @@
 members = [
     "apps/calculation",
     "apps/elements",
+    "apps/grapher",
     "apps/clock",
     "apps/redox",
     "apps/units",
@@ -16,8 +17,10 @@ members = [
     "languages",
     "math",
     "math/eigenmath",
+    "math/numeric",
     "ui",
     "ui/library",
+    "ui/plot",
 ]
 resolver = "3"
 
@@ -33,6 +36,8 @@ embedded-graphics = { version = "=0.8.2", default-features = false }
 fontdue = "=0.9.5"
 embedded-sprites-macro = "=0.1.0"
 graphite-ui = { path = "ui" }
+graphite-plot = { path = "ui/plot" }
+librecalc-numeric = { path = "math/numeric" }
 n0120-hardware = { path = "hardware" }
 librecalc-i18n = { path = "languages" }
 librecalc-abi = { path = "kernel/abi" }

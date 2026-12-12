@@ -1,0 +1,16 @@
+[package]
+name = "graphite-plot"
+description = "Graphs drawn with Graphite UI commands: axes, curves, points, bars"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+test = false
+bench = false
+
+[dependencies]
+n0120-hardware.workspace = true
+graphite-ui.workspace = true
+libm = "0.2"

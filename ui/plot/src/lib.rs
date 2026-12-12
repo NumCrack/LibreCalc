@@ -1,0 +1,519 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#![no_std]
+
+extern crate alloc;
+
+use alloc::{string::String, vec::Vec};
+use graphite_ui::{Command, Font, Shape, Theme, Ui, color::*, text_size};
+use n0120_hardware::{Rect, keyboard::Key};
+
+pub const CURVES: [u16; 6] = [
+    RED_500,
+    BLUE_500,
+    EMERALD_600,
+    AMBER_600,
+    VIOLET_500,
+    ROSE_500,
+];
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Window {
+    pub x_min: f64,
+    pub x_max: f64,
+    pub y_min: f64,
+    pub y_max: f64,
+}
+
+impl Default for Window {
+    fn default() -> Self {
+        Window {
+            x_min: -10.0,
+            x_max: 10.0,
+            y_min: -6.0,
+            y_max: 6.0,
+        }
+    }
+}
+
+impl Window {
+    pub const fn new(x_min: f64, x_max: f64, y_min: f64, y_max: f64) -> Self {
+        Window {
+            x_min,
+            x_max,
+            y_min,
+            y_max,
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        [self.x_min, self.x_max, self.y_min, self.y_max]
+            .iter()
+            .all(|v| v.is_finite())
+            && self.x_max > self.x_min
+            && self.y_max > self.y_min
+    }
+
+    pub fn x_at(&self, column: f64, width: i16) -> f64 {
+        self.x_min + (column + 0.5) * (self.x_max - self.x_min) / f64::from(width)
+    }
+
+    pub fn y_at(&self, row: f64, height: i16) -> f64 {
+        self.y_max - (row + 0.5) * (self.y_max - self.y_min) / f64::from(height)
+    }
+
+    pub fn column(&self, x: f64, width: i16) -> f64 {
+        (x - self.x_min) / (self.x_max - self.x_min) * f64::from(width) - 0.5
+    }
+
+    pub fn row(&self, y: f64, height: i16) -> f64 {
+        (self.y_max - y) / (self.y_max - self.y_min) * f64::from(height) - 0.5
+    }
+
+    pub fn zoom(&mut self, factor: f64, x: f64, y: f64) {
+        self.x_min = x + (self.x_min - x) * factor;
+        self.x_max = x + (self.x_max - x) * factor;
+        self.y_min = y + (self.y_min - y) * factor;
+        self.y_max = y + (self.y_max - y) * factor;
+    }
+
+    pub fn pan(&mut self, dx: f64, dy: f64) {
+        let (w, h) = (self.x_max - self.x_min, self.y_max - self.y_min);
+        self.x_min += dx * w;
+        self.x_max += dx * w;
+        self.y_min += dy * h;
+        self.y_max += dy * h;
+    }
+
+    /// Fits y to these values, with a margin. Leaves it if there are no finite values; the
+    /// highest and lowest 2 % are left out when there are many, so poles don't flatten the rest.
+    pub fn fit_y(&mut self, values: impl Iterator<Item = f64>) {
+        let mut values: Vec<f64> = values.filter(|v| v.is_finite()).collect();
+        if values.is_empty() {
+            return;
+        }
+        values.sort_by(f64::total_cmp);
+        let cut = if values.len() >= 50 { values.len() / 50 } else { 0 };
+        let (low, high) = (values[cut], values[values.len() - 1 - cut]);
+        (self.y_min, self.y_max) = padded(low, high);
+    }
+
+    pub fn fit(&mut self, points: impl Iterator<Item = (f64, f64)> + Clone) {
+        let xs = points.clone().map(|p| p.0).filter(|v| v.is_finite());
+        let (low, high) = xs.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(v), h.max(v)));
+        if low.is_finite() {
+            (self.x_min, self.x_max) = padded(low, high);
+        }
+        self.fit_y(points.map(|p| p.1));
+    }
+
+    pub fn navigate(&mut self, ui: &mut Ui) -> bool {
+        let before = *self;
+        let (cx, cy) = (0.5 * (self.x_min + self.x_max), 0.5 * (self.y_min + self.y_max));
+        if ui.take(Key::Left) {
+            self.pan(-0.1, 0.0);
+        } else if ui.take(Key::Right) {
+            self.pan(0.1, 0.0);
+        } else if ui.take(Key::Up) {
+            self.pan(0.0, 0.1);
+        } else if ui.take(Key::Down) {
+            self.pan(0.0, -0.1);
+        } else if ui.take(Key::Plus) {
+            self.zoom(1.0 / 1.5, cx, cy);
+        } else if ui.take(Key::Minus) {
+            self.zoom(1.5, cx, cy);
+        }
+        *self != before
+    }
+}
+
+fn padded(low: f64, high: f64) -> (f64, f64) {
+    if high - low <= 1e-12 * (1.0 + libm::fabs(low)) {
+        let half = if low == 0.0 { 1.0 } else { libm::fabs(low) * 0.5 };
+        return (low - half, high + half);
+    }
+    let margin = (high - low) * 0.1;
+    (low - margin, high + margin)
+}
+
+pub fn tick_step(min: f64, max: f64, count: f64) -> f64 {
+    let raw = (max - min) / count.max(1.0);
+    if !(raw.is_finite() && raw > 0.0) {
+        return 1.0;
+    }
+    let power = libm::pow(10.0, libm::floor(libm::log10(raw)));
+    let fraction = raw / power;
+    let nice = if fraction < 1.5 {
+        1.0
+    } else if fraction < 3.5 {
+        2.0
+    } else if fraction < 7.5 {
+        5.0
+    } else {
+        10.0
+    };
+    nice * power
+}
+
+pub fn tick_label(value: f64, step: f64) -> String {
+    let value = if libm::fabs(value) < step * 1e-6 { 0.0 } else { value };
+    let decimals = (-libm::floor(libm::log10(step))).clamp(0.0, 8.0) as usize;
+    if libm::fabs(value) >= 1e5 || (value != 0.0 && libm::fabs(value) < 1e-4) {
+        let text = alloc::format!("{value:.1e}");
+        return text.replace("e", "E").replace(".0E", "E");
+    }
+    alloc::format!("{value:.decimals$}")
+}
+
+#[derive(Clone, Copy)]
+pub struct Colors {
+    pub background: u16,
+    pub grid: u16,
+    pub axis: u16,
+    pub label: u16,
+    pub text: u16,
+}
+
+impl From<&Theme> for Colors {
+    fn from(theme: &Theme) -> Self {
+        Colors {
+            background: theme.background,
+            grid: theme.surface,
+            axis: theme.secondary,
+            label: theme.secondary,
+            text: theme.text,
+        }
+    }
+}
+
+pub struct Plot {
+    pub width: i16,
+    pub height: i16,
+    pub window: Window,
+    pub colors: Colors,
+    commands: Vec<Command>,
+}
+
+impl Plot {
+    pub fn new(width: i16, height: i16, window: Window, theme: &Theme) -> Self {
+        let mut plot = Self::blank(width, height, window, theme);
+        plot.axes();
+        plot
+    }
+
+    pub fn blank(width: i16, height: i16, window: Window, theme: &Theme) -> Self {
+        let colors = Colors::from(theme);
+        let mut plot = Plot {
+            width,
+            height,
+            window,
+            colors,
+            commands: Vec::new(),
+        };
+        plot.rect(Rect { x: 0, y: 0, width, height }, colors.background, 255);
+        plot
+    }
+
+    pub fn axes(&mut self) {
+        if !self.window.is_valid() {
+            return;
+        }
+        let Window { x_min, x_max, y_min, y_max } = self.window;
+        let (w, h) = (self.width, self.height);
+        let x_step = tick_step(x_min, x_max, f64::from(w) / 60.0);
+        let y_step = tick_step(y_min, y_max, f64::from(h) / 40.0);
+        let colors = self.colors;
+        let axis_row = libm::round(self.window.row(0.0, h)).clamp(0.0, f64::from(h - 1)) as i16;
+        let axis_column = libm::round(self.window.column(0.0, w)).clamp(0.0, f64::from(w - 1)) as i16;
+
+        let mut x = libm::ceil(x_min / x_step) * x_step;
+        let mut labels = Vec::new();
+        while x <= x_max {
+            let column = libm::round(self.window.column(x, w)) as i16;
+            self.rect(Rect { x: column, y: 0, width: 1, height: h }, colors.grid, 255);
+            if libm::fabs(x) > x_step * 1e-6 {
+                labels.push((tick_label(x, x_step), column, true));
+            }
+            x += x_step;
+        }
+        let mut y = libm::ceil(y_min / y_step) * y_step;
+        while y <= y_max {
+            let row = libm::round(self.window.row(y, h)) as i16;
+            self.rect(Rect { x: 0, y: row, width: w, height: 1 }, colors.grid, 255);
+            if libm::fabs(y) > y_step * 1e-6 {
+                labels.push((tick_label(y, y_step), row, false));
+            }
+            y += y_step;
+        }
+        self.rect(Rect { x: 0, y: axis_row, width: w, height: 1 }, colors.axis, 255);
+        self.rect(Rect { x: axis_column, y: 0, width: 1, height: h }, colors.axis, 255);
+        for (text, at, along_x) in labels {
+            let size = text_size(&text, Font::Small);
+            let (x, y) = if along_x {
+                let below = axis_row + 3;
+                let y = if below + size.height > h { axis_row - size.height - 1 } else { below };
+                (at - size.width / 2, y)
+            } else {
+                let right = axis_column + 4;
+                let x = if right + size.width > w { axis_column - size.width - 3 } else { right };
+                (x, at - size.height / 2)
+            };
+            if x >= 0 && x + size.width <= w && y >= 0 && y + size.height <= h {
+                self.text_at(&text, x, y, Font::Small, colors.label);
+            }
+        }
+    }
+
+    pub fn pixel(&self, x: f64, y: f64) -> (f64, f64) {
+        (self.window.column(x, self.width), self.window.row(y, self.height))
+    }
+
+    pub fn rect(&mut self, rect: Rect, color: u16, alpha: u8) {
+        if rect.width <= 0 || rect.height <= 0 {
+            return;
+        }
+        self.commands.push(Command {
+            rect,
+            clip: rect,
+            color,
+            shape: Shape::Fill { radius: 0, alpha },
+        });
+    }
+
+    pub fn text_at(&mut self, text: &str, x: i16, y: i16, font: Font, color: u16) {
+        let size = text_size(text, font);
+        let rect = Rect { x, y, width: size.width, height: size.height };
+        self.commands.push(Command {
+            rect,
+            clip: rect,
+            color,
+            shape: Shape::Text(text.into(), font),
+        });
+    }
+
+    pub fn label(&mut self, text: &str, x: f64, y: f64, color: u16) {
+        let size = text_size(text, Font::Small);
+        let (column, row) = self.pixel(x, y);
+        let left = (column as i16 - size.width / 2).clamp(1, (self.width - size.width - 1).max(1));
+        let top = (row as i16 - size.height - 3).clamp(1, (self.height - size.height - 1).max(1));
+        self.text_at(text, left, top, Font::Small, color);
+    }
+
+    pub fn runs(&self) -> Vec<(i16, i16)> {
+        alloc::vec![(1, 0); self.width.max(0) as usize]
+    }
+
+    pub fn add_run(&self, runs: &mut [(i16, i16)], column: i32, a: f64, b: f64) {
+        let Some(run) = usize::try_from(column).ok().and_then(|column| runs.get_mut(column)) else {
+            return;
+        };
+        if !(a.is_finite() && b.is_finite()) {
+            return;
+        }
+        let h = f64::from(self.height);
+        let (top, bottom) = (libm::round(a.min(b)), libm::round(a.max(b)));
+        if bottom < 0.0 || top >= h {
+            return;
+        }
+        let (top, bottom) = (top.max(0.0) as i16, bottom.min(h - 1.0) as i16);
+        *run = if run.0 > run.1 { (top, bottom) } else { (run.0.min(top), run.1.max(bottom)) };
+    }
+
+    pub fn push_runs(&mut self, color: u16, alpha: u8, runs: Vec<(i16, i16)>, thickness: u8) {
+        if runs.iter().all(|run| run.0 > run.1) {
+            return;
+        }
+        let grow = i16::from(thickness).max(1) - 1;
+        let runs = runs
+            .into_iter()
+            .map(|(top, bottom)| if top > bottom { (top, bottom) } else { (top, (bottom + grow).min(self.height - 1)) })
+            .collect();
+        let rect = Rect { x: 0, y: 0, width: self.width, height: self.height };
+        self.commands.push(Command { rect, clip: rect, color, shape: Shape::Columns { runs, width: thickness, alpha } });
+    }
+
+    /// The curve y = f(x), sampled once per pixel column, 2 pixels thick. It breaks where f is
+    /// undefined and across jumps that leave the view (poles).
+    pub fn curve(&mut self, color: u16, f: &mut dyn FnMut(f64) -> f64) {
+        self.curve_between(color, f, self.window.x_min, self.window.x_max);
+    }
+
+    pub fn curve_between(&mut self, color: u16, f: &mut dyn FnMut(f64) -> f64, from: f64, to: f64) {
+        if !self.window.is_valid() {
+            return;
+        }
+        let (w, h) = (self.width, self.height);
+        let limit = f64::from(h) * 4.0;
+        let window = self.window;
+        let row = |y: f64| -> Option<f64> { y.is_finite().then(|| window.row(y, h).clamp(-limit, limit + f64::from(h))) };
+        let half = (window.x_max - window.x_min) / f64::from(w) / 2.0;
+        let mut runs = self.runs();
+        let mut previous: Option<f64> = None;
+        for column in 0..w {
+            let x = window.x_at(f64::from(column), w);
+            if x + half < from || x - half > to {
+                previous = None;
+                continue;
+            }
+            let current = row(f(x.clamp(from, to)));
+            let column = i32::from(column);
+            match (previous, current) {
+                (Some(p), Some(c)) => {
+                    // A jump across the whole view is a pole, unless the midpoint is between.
+                    let connected = libm::fabs(c - p) <= f64::from(h) || {
+                        let middle = row(f(x - half)).unwrap_or(f64::NAN);
+                        middle >= p.min(c) && middle <= p.max(c)
+                    };
+                    if connected {
+                        let mid = 0.5 * (p + c);
+                        self.add_run(&mut runs, column - 1, p, mid);
+                        self.add_run(&mut runs, column, mid, c);
+                    } else {
+                        self.add_run(&mut runs, column, c, c);
+                    }
+                }
+                (None, Some(c)) => self.add_run(&mut runs, column, c, c),
+                _ => {}
+            }
+            previous = current;
+        }
+        self.push_runs(color, 255, runs, 2);
+    }
+
+    pub fn segment(&mut self, color: u16, from: (f64, f64), to: (f64, f64)) {
+        self.polyline(color, &[from, to]);
+    }
+
+    pub fn polyline(&mut self, color: u16, points: &[(f64, f64)]) {
+        let mut runs = self.runs();
+        let bound = 4.0 * f64::from(self.width.max(self.height));
+        for pair in points.windows(2) {
+            let (x0, y0) = self.pixel(pair[0].0, pair[0].1);
+            let (x1, y1) = self.pixel(pair[1].0, pair[1].1);
+            if ![x0, y0, x1, y1].iter().all(|v| v.is_finite()) {
+                continue;
+            }
+            let ((x0, y0), (x1, y1)) = if x0 <= x1 { ((x0, y0), (x1, y1)) } else { ((x1, y1), (x0, y0)) };
+            if x1 < -1.0 || x0 > f64::from(self.width) {
+                continue;
+            }
+            let slope = if x1 - x0 > 1e-9 { (y1 - y0) / (x1 - x0) } else { 0.0 };
+            let y_at = |x: f64| if x1 - x0 > 1e-9 { y0 + (x - x0) * slope } else { y0 };
+            let first = libm::round(x0.max(-1.0)) as i32;
+            let last = libm::round(x1.min(f64::from(self.width))) as i32;
+            for column in first..=last {
+                let left = (f64::from(column) - 0.5).max(x0);
+                let right = (f64::from(column) + 0.5).min(x1);
+                let (a, b) = if x1 - x0 > 1e-9 { (y_at(left), y_at(right)) } else { (y0, y1) };
+                self.add_run(&mut runs, column, a.clamp(-bound, bound), b.clamp(-bound, bound));
+            }
+        }
+        self.push_runs(color, 255, runs, 2);
+    }
+
+    pub fn dot(&mut self, color: u16, x: f64, y: f64, radius: i16) {
+        let (column, row) = self.pixel(x, y);
+        if !(column.is_finite() && row.is_finite()) {
+            return;
+        }
+        let (column, row) = (libm::round(column) as i32, libm::round(row) as i32);
+        let r = i32::from(radius);
+        if column + r < 0 || row + r < 0 || column - r > i32::from(self.width) || row - r > i32::from(self.height) {
+            return;
+        }
+        let rect = Rect {
+            x: (column - r) as i16,
+            y: (row - r) as i16,
+            width: 2 * radius + 1,
+            height: 2 * radius + 1,
+        };
+        self.commands.push(Command {
+            rect,
+            clip: rect,
+            color,
+            shape: Shape::Fill { radius: radius as u16 + 1, alpha: 255 },
+        });
+    }
+
+    pub fn cross(&mut self, color: u16, x: f64, y: f64) {
+        let (column, row) = self.pixel(x, y);
+        if !(column.is_finite() && row.is_finite()) || column.abs() > 1e4 || row.abs() > 1e4 {
+            return;
+        }
+        let (column, row) = (libm::round(column) as i16, libm::round(row) as i16);
+        self.rect(Rect { x: column - 3, y: row, width: 7, height: 1 }, color, 255);
+        self.rect(Rect { x: column, y: row - 3, width: 1, height: 7 }, color, 255);
+    }
+
+    pub fn bar(&mut self, color: u16, alpha: u8, (x0, y0): (f64, f64), (x1, y1): (f64, f64)) {
+        let (c0, r0) = self.pixel(x0, y0);
+        let (c1, r1) = self.pixel(x1, y1);
+        let bound = 4.0 * f64::from(self.width.max(self.height));
+        let c = |v: f64| libm::round(v.clamp(-bound, bound)) as i16;
+        let (left, right) = (c(c0.min(c1)), c(c0.max(c1)));
+        let (top, bottom) = (c(r0.min(r1)), c(r0.max(r1)));
+        self.rect(
+            Rect { x: left, y: top, width: (right - left).max(1), height: (bottom - top).max(1) },
+            color,
+            alpha,
+        );
+    }
+
+    pub fn fill_under(&mut self, color: u16, alpha: u8, f: &mut dyn FnMut(f64) -> f64, from: f64, to: f64) {
+        let (w, h) = (self.width, self.height);
+        let zero = self.window.row(0.0, h);
+        let mut runs = self.runs();
+        for column in 0..w {
+            let x = self.window.x_at(f64::from(column), w);
+            if x < from || x > to {
+                continue;
+            }
+            let row = self.window.row(f(x), h);
+            self.add_run(&mut runs, i32::from(column), row.clamp(-1.0, f64::from(h)), zero.clamp(-1.0, f64::from(h)));
+        }
+        self.push_runs(color, alpha, runs, 1);
+    }
+
+    pub fn vertical(&mut self, color: u16, x: f64) {
+        let column = self.window.column(x, self.width);
+        if column.is_finite() && column >= -1.0 && column <= f64::from(self.width) {
+            self.rect(Rect { x: libm::round(column) as i16, y: 0, width: 1, height: self.height }, color, 255);
+        }
+    }
+
+    pub fn horizontal(&mut self, color: u16, y: f64) {
+        let row = self.window.row(y, self.height);
+        if row.is_finite() && row >= -1.0 && row <= f64::from(self.height) {
+            self.rect(Rect { x: 0, y: libm::round(row) as i16, width: self.width, height: 1 }, color, 255);
+        }
+    }
+
+    pub fn cursor(&mut self, color: u16, x: f64, y: f64) {
+        let (column, row) = self.pixel(x, y);
+        if !(column.is_finite() && row.is_finite()) {
+            return;
+        }
+        let (column, row) = (libm::round(column) as i16, libm::round(row) as i16);
+        let guide = self.colors.axis;
+        for y in (0..self.height).step_by(4) {
+            self.rect(Rect { x: column, y, width: 1, height: 2 }, guide, 160);
+        }
+        if row >= 0 && row < self.height {
+            for x in (0..self.width).step_by(4) {
+                self.rect(Rect { x, y: row, width: 2, height: 1 }, guide, 160);
+            }
+        }
+        let ring = Rect { x: column - 5, y: row - 5, width: 11, height: 11 };
+        self.commands.push(Command { rect: ring, clip: ring, color: self.colors.background, shape: Shape::Fill { radius: 6, alpha: 255 } });
+        self.commands.push(Command { rect: ring, clip: ring, color, shape: Shape::Outline { radius: 6, alpha: 255 } });
+        let dot = Rect { x: column - 2, y: row - 2, width: 5, height: 5 };
+        self.commands.push(Command { rect: dot, clip: dot, color, shape: Shape::Fill { radius: 3, alpha: 255 } });
+    }
+
+    pub fn push(&mut self, command: Command) {
+        self.commands.push(command);
+    }
+
+    pub fn finish(self) -> Vec<Command> {
+        self.commands
+    }
+}

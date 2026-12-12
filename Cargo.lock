@@ -511,6 +511,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "graphite-plot"
+version = "0.1.0"
+dependencies = [
+ "graphite-ui",
+ "libm",
+ "n0120-hardware",
+]
+
+[[package]]
 name = "graphite-ui"
 version = "0.1.0"
 dependencies = [
@@ -739,6 +748,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "librecalc-grapher"
+version = "0.1.0"
+dependencies = [
+ "graphite-plot",
+ "graphite-ui",
+ "libm",
+ "librecalc-abi",
+ "librecalc-i18n",
+ "librecalc-numeric",
+ "n0120-hardware",
+]
+
+[[package]]
 name = "librecalc-home"
 version = "0.1.0"
 dependencies = [
@@ -773,6 +795,13 @@ dependencies = [
 [[package]]
 name = "librecalc-math"
 version = "0.1.0"
+
+[[package]]
+name = "librecalc-numeric"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "librecalc-redox"

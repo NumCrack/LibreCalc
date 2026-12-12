@@ -1,0 +1,13 @@
+[package]
+name = "librecalc-numeric"
+description = "Fast floating-point evaluation of typed expressions, and the numerical methods apps share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+bench = false
+
+[dependencies]
+libm = "0.2"

@@ -377,6 +377,57 @@
       "Afgeleide grootheid"
     ]
   },
+  "grapher": {
+    "tabs": [
+      "Functies",
+      "Grafiek",
+      "Tabel"
+    ],
+    "tabs_hint": "Wisselen",
+    "back_tabs": "Tabbladen",
+    "open": "Openen",
+    "quit": "Afsluiten",
+    "options": "Opties",
+    "next": "Volgende",
+    "empty": "Leeg",
+    "hidden": "Verborgen",
+    "syntax": "Syntaxfout",
+    "unknown": "Onbekende naam: {name}",
+    "too_complex": "Te complex",
+    "circular": "Circulaire definitie",
+    "hide": "Verbergen",
+    "show": "Tonen",
+    "clear": "Wissen",
+    "see_graph": "Grafiek tonen",
+    "nothing": "Geen functie om te tonen",
+    "navigate": "Navigeren",
+    "trace": "Volgen",
+    "lower": "Ondergrens",
+    "upper": "Bovengrens",
+    "root": "Nulpunt",
+    "minimum": "Minimum",
+    "maximum": "Maximum",
+    "intersection": "Snijpunt",
+    "integral": "Integraal",
+    "derivative": "Afgeleide",
+    "window": "Venster",
+    "calculate": "Berekenen",
+    "not_found": "Niets gevonden in beeld",
+    "move": "Verplaatsen",
+    "confirm": "Bevestigen",
+    "cancel": "Annuleren",
+    "zoom": "Zoomen",
+    "menu": "Menu",
+    "intersect_with": "Snijpunt met",
+    "auto": "Auto",
+    "standard": "Standaard",
+    "trig": "Gonio",
+    "settings": "Instellingen",
+    "columns": "Kolommen",
+    "start": "x start",
+    "step": "Stap",
+    "table_settings": "Tabelinstellingen"
+  },
   "apps": {
     "home": "Start",
     "calculation": "Rekenen",
@@ -384,6 +435,7 @@
     "elements": "Elementen",
     "redox": "Redox",
     "units": "Eenheden",
-    "settings": "Instellingen"
+    "settings": "Instellingen",
+    "grapher": "Grafieken"
   }
 }

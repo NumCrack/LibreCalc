@@ -10,9 +10,9 @@ const FONTS: [(&str, &str, f32); 6] = [
     ("TitleStrong", "SemiBold", 15.0),
     ("DisplayStrong", "SemiBold", 48.0),
 ];
-const EXTRA: &str = "ΔΩπ∂∅∏∑−√∞∫≈≠≤≥"; //for math to properly work
+const EXTRA: &str = "ΔΩπ∂∅∏∑−√∞∫≈≠≤≥←→↑↓"; //for math to properly work
 const ICON_SIZES: [f32; 3] = [16.0, 20.0, 24.0];
-const ICONS: [(&str, char); 13] = [
+const ICONS: [(&str, char); 14] = [
     ("BatteryFull", '\u{e055}'),
     ("Calculator", '\u{e1bc}'),
     ("ChevronRight", '\u{e06f}'),
@@ -26,6 +26,7 @@ const ICONS: [(&str, char); 13] = [
     ("BatteryLow", '\u{e056}'),
     ("BatteryMedium", '\u{e057}'),
     ("BatteryCharging", '\u{e054}'),
+    ("ChartSpline", '\u{e60d}'),
 ];
 
 fn rasterize(path: &str, size: f32, characters: impl Iterator<Item = char>) -> String {

@@ -249,6 +249,61 @@ impl Ui {
         Change(Some(next))
     }
 
+    /// A field for a number or an expression, typed as in the calculation app (`sin(`, `√`, `π`,
+    /// `^2`): its text is what `librecalc_numeric::parse` reads. `label` is shown before it
+    /// (`f(x)=`), `placeholder` while it is empty. BACKSPACE erases a whole `sin(` at once;
+    /// SHIFT + BACKSPACE (or CLEAR) empties it. Copy and paste work as in `text_field`.
+    pub fn math_field(&mut self, label: &str, placeholder: &str, value: &str) -> Change<String> {
+        let Theme { secondary, accent, .. } = self.theme;
+        let focused = self.focusables == self.focus;
+        let response = self.item(|ui| {
+            ui.row().gap(1).align(Align::Center).show(|ui| {
+                if !label.is_empty() {
+                    ui.text(label).color(secondary);
+                    ui.column().width(4);
+                }
+                if !value.is_empty() {
+                    ui.text(value);
+                }
+                if focused {
+                    ui.column().width(1).height(16).background(accent);
+                }
+                if value.is_empty() && !focused {
+                    ui.text(placeholder).color(secondary);
+                }
+            });
+        });
+        if !response.focused {
+            return Change(None);
+        }
+        let mut next = String::from(value);
+        if self.take_copy() {
+            crate::shared::copy(value);
+        }
+        if let Some(pasted) = self.take_paste() {
+            next.push_str(&pasted);
+            return Change(Some(next));
+        }
+        if self.take(Key::Backspace) {
+            if self.held(Key::ShiftOn) {
+                next.clear();
+            } else {
+                let functions = ["asin(", "acos(", "atan(", "sin(", "cos(", "tan(", "ln(", "log(", "exp(", "root(", "Ans", "10^"];
+                match functions.iter().find(|f| next.ends_with(*f)) {
+                    Some(f) => next.truncate(next.len() - f.len()),
+                    None => _ = next.pop(),
+                }
+            }
+            return Change((next != value).then_some(next));
+        }
+        let mut typed = false;
+        while let Some(text) = self.typed(InputMode::Math) {
+            next.push_str(text);
+            typed = true;
+        }
+        Change(typed.then_some(next))
+    }
+
     pub fn dialog(&mut self, title: &str, message: &str, buttons: &[&str]) -> Change<usize> {
         let (secondary, mut picked) = (self.theme.secondary, None);
         let back = self.panel(Align::Center, |ui| {
