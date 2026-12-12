@@ -14,7 +14,7 @@ use librecalc_abi::setting;
 librecalc_abi::app!(
     "apps.settings",
     main,
-    graphite_ui::app_icon(Icon::Calculator, 0)
+    graphite_ui::app_icon(Icon::Settings, 0)
 );
 
 #[derive(Clone, Copy, PartialEq, Eq)]

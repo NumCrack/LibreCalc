@@ -16,7 +16,8 @@ LIBRARY_SYMBOLS := $(BUILD)/graphite-ui.sym
 FIRMWARE_BIN := $(BUILD)/librecalc-firmware.bin
 FLASH_START := 0x90000000
 SHARED_EXPORTS := librecalc_ui_draw librecalc_ui_text_size librecalc_ui_key_text librecalc_i18n_lookup
-APPS := home $(filter-out home,$(notdir $(wildcard apps/*)))
+LAST_APPS := units settings usb
+APPS := home $(filter-out home $(LAST_APPS),$(sort $(notdir $(wildcard apps/*)))) $(LAST_APPS)
 
 .PHONY: all bootloader kernel
 
