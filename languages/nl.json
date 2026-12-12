@@ -459,6 +459,90 @@
     "last": "Laatste index",
     "trace": "Volgen"
   },
+  "statistics": {
+    "tabs": [
+      "Data",
+      "Stats",
+      "Grafieken",
+      "Regressie"
+    ],
+    "second": "N/Y",
+    "series": "Reeks",
+    "invalid": "Ongeldig getal",
+    "one_var": [
+      "Totale frequentie n",
+      "Gemiddelde",
+      "Som",
+      "Som van kwadraten",
+      "Standaardafw. (pop.)",
+      "Standaardafwijking s",
+      "Variantie",
+      "Minimum",
+      "Eerste kwartiel Q1",
+      "Mediaan",
+      "Derde kwartiel Q3",
+      "Maximum",
+      "Spreidingsbreedte",
+      "Interkwartielafstand"
+    ],
+    "two_var": [
+      "Covariantie",
+      "Correlatie r",
+      "r²"
+    ],
+    "box": [
+      "Min",
+      "Q1",
+      "Mediaan",
+      "Q3",
+      "Max"
+    ],
+    "errors": [
+      "Geen gegevens in deze reeks",
+      "Een frequentie is negatief",
+      "Te weinig verschillende punten",
+      "Dit model vraagt x > 0",
+      "Dit model vraagt y > 0"
+    ],
+    "model": "Model",
+    "models": [
+      "Lineair",
+      "Kwadratisch",
+      "Kubisch",
+      "Vierdegraads",
+      "Exponentieel",
+      "Macht",
+      "Logaritmisch"
+    ],
+    "predict": "Voorspel bij",
+    "count": "Aantal",
+    "tools_title": "Reeksgereedschap",
+    "tools": [
+      "Reeks wissen",
+      "Sorteren op X",
+      "Vullen met een formule"
+    ],
+    "graph_title": "Grafiek",
+    "graphs": [
+      "Histogram",
+      "Boxplots",
+      "Spreidingsdiagram",
+      "Klassen van het histogram"
+    ],
+    "fill": "Vullen",
+    "formula": "f(n,x) =",
+    "rows": "Rijen",
+    "bin_start": "Begin",
+    "bin_width": "Breedte",
+    "form_hint": "EXE bevestigt, BACK annuleert",
+    "hint_open": "Openen",
+    "hint_quit": "Stoppen",
+    "hint_enter": "Invoeren",
+    "hint_tools": "Opties",
+    "hint_tabs": "Tabs",
+    "hint_trace": "Volgen",
+    "hint_graph": "Grafiek"
+  },
   "apps": {
     "home": "Start",
     "calculation": "Rekenen",
@@ -468,6 +552,7 @@
     "units": "Eenheden",
     "settings": "Instellingen",
     "grapher": "Grafieken",
-    "sequences": "Rijen"
+    "sequences": "Rijen",
+    "statistics": "Statistiek"
   }
 }

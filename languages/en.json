@@ -459,6 +459,90 @@
     "last": "Last index",
     "trace": "Trace"
   },
+  "statistics": {
+    "tabs": [
+      "Data",
+      "Stats",
+      "Graphs",
+      "Regression"
+    ],
+    "second": "N/Y",
+    "series": "Series",
+    "invalid": "Invalid number",
+    "one_var": [
+      "Total frequency n",
+      "Mean",
+      "Sum",
+      "Sum of squares",
+      "Std deviation (pop.)",
+      "Std deviation s",
+      "Variance",
+      "Minimum",
+      "First quartile Q1",
+      "Median",
+      "Third quartile Q3",
+      "Maximum",
+      "Range",
+      "Interquartile range"
+    ],
+    "two_var": [
+      "Covariance",
+      "Correlation r",
+      "r²"
+    ],
+    "box": [
+      "Min",
+      "Q1",
+      "Median",
+      "Q3",
+      "Max"
+    ],
+    "errors": [
+      "No data in this series",
+      "A frequency is negative",
+      "Not enough distinct points",
+      "This model needs x > 0",
+      "This model needs y > 0"
+    ],
+    "model": "Model",
+    "models": [
+      "Linear",
+      "Quadratic",
+      "Cubic",
+      "Quartic",
+      "Exponential",
+      "Power",
+      "Logarithmic"
+    ],
+    "predict": "Predict at",
+    "count": "Count",
+    "tools_title": "Series tools",
+    "tools": [
+      "Clear the series",
+      "Sort by X",
+      "Fill with a formula"
+    ],
+    "graph_title": "Graph",
+    "graphs": [
+      "Histogram",
+      "Box plots",
+      "Scatter plot",
+      "Histogram bins"
+    ],
+    "fill": "Fill",
+    "formula": "f(n,x) =",
+    "rows": "Rows",
+    "bin_start": "Start",
+    "bin_width": "Width",
+    "form_hint": "EXE confirms, BACK cancels",
+    "hint_open": "Open",
+    "hint_quit": "Quit",
+    "hint_enter": "Enter",
+    "hint_tools": "Tools",
+    "hint_tabs": "Tabs",
+    "hint_trace": "Trace",
+    "hint_graph": "Graph"
+  },
   "apps": {
     "home": "Home",
     "calculation": "Calculation",
@@ -468,6 +552,7 @@
     "units": "Units",
     "settings": "Settings",
     "grapher": "Grapher",
-    "sequences": "Sequences"
+    "sequences": "Sequences",
+    "statistics": "Statistics"
   }
 }

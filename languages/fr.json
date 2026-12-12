@@ -459,6 +459,90 @@
     "last": "Dernier indice",
     "trace": "Suivre"
   },
+  "statistics": {
+    "tabs": [
+      "Données",
+      "Stats",
+      "Graphes",
+      "Régression"
+    ],
+    "second": "N/Y",
+    "series": "Série",
+    "invalid": "Nombre invalide",
+    "one_var": [
+      "Effectif total n",
+      "Moyenne",
+      "Somme",
+      "Somme des carrés",
+      "Écart type (pop.)",
+      "Écart type s",
+      "Variance",
+      "Minimum",
+      "Premier quartile Q1",
+      "Médiane",
+      "Troisième quartile Q3",
+      "Maximum",
+      "Étendue",
+      "Écart interquartile"
+    ],
+    "two_var": [
+      "Covariance",
+      "Corrélation r",
+      "r²"
+    ],
+    "box": [
+      "Min",
+      "Q1",
+      "Médiane",
+      "Q3",
+      "Max"
+    ],
+    "errors": [
+      "Aucune donnée dans cette série",
+      "Un effectif est négatif",
+      "Pas assez de points distincts",
+      "Ce modèle demande x > 0",
+      "Ce modèle demande y > 0"
+    ],
+    "model": "Modèle",
+    "models": [
+      "Linéaire",
+      "Quadratique",
+      "Cubique",
+      "Quartique",
+      "Exponentielle",
+      "Puissance",
+      "Logarithmique"
+    ],
+    "predict": "Prédire en",
+    "count": "Effectif",
+    "tools_title": "Outils de série",
+    "tools": [
+      "Effacer la série",
+      "Trier selon X",
+      "Remplir avec une formule"
+    ],
+    "graph_title": "Graphique",
+    "graphs": [
+      "Histogramme",
+      "Boîtes à moustaches",
+      "Nuage de points",
+      "Classes de l'histogramme"
+    ],
+    "fill": "Remplir",
+    "formula": "f(n,x) =",
+    "rows": "Lignes",
+    "bin_start": "Début",
+    "bin_width": "Largeur",
+    "form_hint": "EXE valide, BACK annule",
+    "hint_open": "Ouvrir",
+    "hint_quit": "Quitter",
+    "hint_enter": "Valider",
+    "hint_tools": "Outils",
+    "hint_tabs": "Onglets",
+    "hint_trace": "Suivre",
+    "hint_graph": "Graphique"
+  },
   "apps": {
     "home": "Accueil",
     "calculation": "Calcul",
@@ -468,6 +552,7 @@
     "units": "Unites",
     "settings": "Paramètres",
     "grapher": "Grapheur",
-    "sequences": "Suites"
+    "sequences": "Suites",
+    "statistics": "Statistiques"
   }
 }
