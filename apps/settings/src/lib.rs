@@ -41,6 +41,22 @@ fn choice(ui: &mut Ui, key: u32, title: &str, options: &[&str]) {
     }
 }
 
+const AUTO_OFF: [u32; 6] = [1, 2, 0, 10, 30, u32::MAX];
+
+fn auto_off(ui: &mut Ui, title: &str, never: &str) {
+    let value = setting(setting::AUTO_OFF).unwrap_or(0);
+    let index = AUTO_OFF.iter().position(|&choice| choice == value).unwrap_or(2);
+    let shown = match AUTO_OFF[index] {
+        u32::MAX => never.into(),
+        0 => format!("5 min"),
+        minutes => format!("{minutes} min"),
+    };
+    if ui.list_row(Icon::CircleDashed, title, &shown).clicked {
+        let next = AUTO_OFF[(index + 1) % AUTO_OFF.len()];
+        let _ = librecalc_abi::set_setting(setting::AUTO_OFF, next);
+    }
+}
+
 struct Contributor {
     github: &'static str,
     role: &'static str,
@@ -165,6 +181,8 @@ fn main() -> u32 {
                             let clamped = new_val.clamp(1, 15) as u32;
                             let _ = librecalc_abi::set_setting(setting::BRIGHTNESS, clamped);
                         });
+
+                    auto_off(ui, s.t("settings.auto_off"), s.t("settings.never"));
 
                     choice(
                         ui,

@@ -11,6 +11,8 @@ use librecalc_abi::AppHeader;
 
 librecalc_abi::app!("apps.home", main, graphite_ui::app_icon(Icon::BatteryFull, 0));
 
+const LOW_BATTERY: u32 = 10;
+
 fn main() -> u32 {
     let mut headers = [0; 64];
     let count = librecalc_abi::apps(&mut headers).unwrap_or(0) as usize;
@@ -23,8 +25,20 @@ fn main() -> u32 {
         .filter(|&app| !core::ptr::eq(app, &raw const __app_header))
         .collect();
 
+    // Home stays open under the other apps, so this warns once per discharge, not per app.
+    let mut warned = false;
     graphite_ui::run(|ui| {
         let lang = Lang::current();
+        let status = librecalc_abi::battery().unwrap_or(100);
+        let (percent, charging) = (status & 0xFF, status >> 8 & 1 != 0);
+        if charging {
+            warned = false;
+        } else if percent <= LOW_BATTERY && !warned {
+            let why = lang.t("home.battery_low_why").replace("{percent}", &alloc::format!("{percent}%"));
+            if ui.dialog(lang.t("home.battery_low"), &why, &["OK"]).0.is_some() {
+                warned = true;
+            }
+        }
         let surface = ui.theme.surface;
         ui.status_bar("LibreCalc");
         ui.column().scroll().grow(1).padding(10, 4).show(|ui| {

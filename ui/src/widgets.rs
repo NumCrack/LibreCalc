@@ -26,7 +26,9 @@ impl Ui {
         let hours = (raw_time >> 16) & 0xFF;
         let minutes = (raw_time >> 8) & 0xFF;
         let clock = alloc::format!("{:02}:{:02}", hours, minutes);
-        let battery = alloc::format!("{}%", librecalc_abi::battery().unwrap_or(0) & 0xFF);
+        let status = librecalc_abi::battery().unwrap_or(0);
+        let (percent, charging) = (status & 0xFF, status >> 8 & 1 != 0);
+        let battery = alloc::format!("{percent}%");
         let Theme {
             secondary, accent, ..
         } = self.theme;
@@ -57,7 +59,13 @@ impl Ui {
                 ui.text(&clock).font(Font::SmallStrong).color(secondary);
                 ui.text("|").font(Font::SmallStrong).color(secondary);
                 ui.text(&battery).font(Font::SmallStrong).color(secondary);
-                ui.icon(Icon::BatteryFull).size(16).color(secondary);
+                let (icon, color) = match percent {
+                    _ if charging => (Icon::BatteryCharging, accent),
+                    0..=20 => (Icon::BatteryLow, crate::color::RED_500),
+                    21..=60 => (Icon::BatteryMedium, secondary),
+                    _ => (Icon::BatteryFull, secondary),
+                };
+                ui.icon(icon).size(16).color(color);
             });
     }
 

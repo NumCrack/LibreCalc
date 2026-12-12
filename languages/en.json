@@ -8,6 +8,8 @@
     "not_opened_why": "Too many apps open, or memory full."
   },
   "home": {
+    "battery_low": "Battery low",
+    "battery_low_why": "{percent} left. Connect the calculator to charge it.",
     "no_apps": "No apps installed"
   },
   "calculation": {
@@ -287,6 +289,8 @@
     "unknown_symbol": "Unknown symbol"
   },
   "settings": {
+    "auto_off": "Sleep after",
+    "never": "Never",
     "title": "Settings",
     "precision_title": "Significant figures",
     "set_time": "Set time",

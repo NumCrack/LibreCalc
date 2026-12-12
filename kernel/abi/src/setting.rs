@@ -20,4 +20,7 @@ pub const BRIGHTNESS: u32 = 8;
 // 9 was exam mode, and devices may still hold a value for it: do not reuse it.
 /// Dernière heure réglée : (heures << 16) | (minutes << 8) | secondes
 pub const TIME: u32 = 10;
-pub const COUNT: usize = 11;
+/// Minutes without a key press before the calculator goes to sleep: 0 = default 5,
+/// `u32::MAX` = never. It doesn't while USB powers it.
+pub const AUTO_OFF: u32 = 11;
+pub const COUNT: usize = 12;

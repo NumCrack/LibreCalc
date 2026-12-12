@@ -8,6 +8,8 @@
     "not_opened_why": "Trop d'apps ouvertes, ou mémoire pleine."
   },
   "home": {
+    "battery_low": "Batterie faible",
+    "battery_low_why": "Il reste {percent}. Branchez la calculatrice pour la recharger.",
     "no_apps": "Aucune app installée"
   },
   "calculation": {
@@ -287,6 +289,8 @@
     "unknown_symbol": "Symbole inconnu"
   },
   "settings": {
+    "auto_off": "Veille après",
+    "never": "Jamais",
     "title": "Paramètres",
     "precision_title": "Chiffres significatifs",
     "set_time": "Régler l'heure",

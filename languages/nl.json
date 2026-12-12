@@ -8,6 +8,8 @@
     "not_opened_why": "Te veel apps open, of geheugen vol."
   },
   "home": {
+    "battery_low": "Batterij bijna leeg",
+    "battery_low_why": "Nog {percent}. Sluit de rekenmachine aan om op te laden.",
     "no_apps": "Geen apps geïnstalleerd"
   },
   "calculation": {
@@ -287,6 +289,8 @@
     "unknown_symbol": "Onbekend symbool"
   },
   "settings": {
+    "auto_off": "Slaapstand na",
+    "never": "Nooit",
     "title": "Instellingen",
     "precision_title": "Significante cijfers",
     "set_time": "Tijd instellen",

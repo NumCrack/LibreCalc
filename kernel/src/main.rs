@@ -17,6 +17,7 @@ use n0120_hardware::{
 mod clipboard;
 mod keyboard;
 mod memory;
+mod power;
 mod process;
 mod settings;
 mod storage;
