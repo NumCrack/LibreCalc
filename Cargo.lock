@@ -837,6 +837,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "librecalc-solver"
+version = "0.1.0"
+dependencies = [
+ "graphite-plot",
+ "graphite-ui",
+ "libm",
+ "librecalc-abi",
+ "librecalc-i18n",
+ "librecalc-numeric",
+ "n0120-hardware",
+]
+
+[[package]]
 name = "librecalc-statistics"
 version = "0.1.0"
 dependencies = [

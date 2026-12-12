@@ -543,6 +543,53 @@
     "hint_trace": "Suivre",
     "hint_graph": "Graphique"
   },
+  "solver": {
+    "polynomial": "Polynôme",
+    "polynomial_info": "Racines",
+    "linear": "Système linéaire",
+    "linear_info": "2 ou 3 inconnues",
+    "equation": "Équation",
+    "equation_info": "f(x) = g(x)",
+    "degree": "Degré",
+    "degrees": [
+      "Degré 2",
+      "Degré 3",
+      "Degré 4"
+    ],
+    "unknowns": "Inconnues",
+    "sizes": [
+      "2 inconnues",
+      "3 inconnues"
+    ],
+    "solve": "Résoudre",
+    "solutions": "Solutions",
+    "discriminant": "Discriminant",
+    "exact": "Exacte",
+    "multiplicity": [
+      "",
+      "",
+      "double",
+      "triple",
+      "quadruple"
+    ],
+    "interval": "Intervalle de recherche",
+    "leading_zero": "Le coefficient dominant est nul.",
+    "invalid": "Valeur invalide :",
+    "no_solution": "Aucune solution.",
+    "infinite": "Une infinité de solutions.",
+    "no_root": "Aucune solution dans cet intervalle.",
+    "bad_interval": "x min doit être inférieur à x max.",
+    "empty": "Saisissez une équation en x.",
+    "syntax": "Erreur de syntaxe.",
+    "unknown": "Nom inconnu :",
+    "too_complex": "L'expression est trop complexe.",
+    "equals": "Un seul = est permis.",
+    "equals_key": "SHIFT π donne =",
+    "stored": "Enregistré dans Ans",
+    "copied": "Copié",
+    "hint_back": "Retour",
+    "hint_ans": "Dans Ans"
+  },
   "apps": {
     "home": "Accueil",
     "calculation": "Calcul",
@@ -553,6 +600,7 @@
     "settings": "Paramètres",
     "grapher": "Grapheur",
     "sequences": "Suites",
-    "statistics": "Statistiques"
+    "statistics": "Statistiques",
+    "solver": "Équations"
   }
 }

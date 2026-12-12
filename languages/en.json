@@ -543,6 +543,53 @@
     "hint_trace": "Trace",
     "hint_graph": "Graph"
   },
+  "solver": {
+    "polynomial": "Polynomial",
+    "polynomial_info": "Roots",
+    "linear": "Linear system",
+    "linear_info": "2 or 3 unknowns",
+    "equation": "Equation",
+    "equation_info": "f(x) = g(x)",
+    "degree": "Degree",
+    "degrees": [
+      "Degree 2",
+      "Degree 3",
+      "Degree 4"
+    ],
+    "unknowns": "Unknowns",
+    "sizes": [
+      "2 unknowns",
+      "3 unknowns"
+    ],
+    "solve": "Solve",
+    "solutions": "Solutions",
+    "discriminant": "Discriminant",
+    "exact": "Exact",
+    "multiplicity": [
+      "",
+      "",
+      "double",
+      "triple",
+      "quadruple"
+    ],
+    "interval": "Search interval",
+    "leading_zero": "The leading coefficient is 0.",
+    "invalid": "Invalid value:",
+    "no_solution": "No solution.",
+    "infinite": "Infinitely many solutions.",
+    "no_root": "No solution in this interval.",
+    "bad_interval": "x min must be less than x max.",
+    "empty": "Type an equation in x.",
+    "syntax": "Syntax error.",
+    "unknown": "Unknown name:",
+    "too_complex": "The expression is too complex.",
+    "equals": "Use = only once.",
+    "equals_key": "SHIFT π types =",
+    "stored": "Stored in Ans",
+    "copied": "Copied",
+    "hint_back": "Back",
+    "hint_ans": "Store in Ans"
+  },
   "apps": {
     "home": "Home",
     "calculation": "Calculation",
@@ -553,6 +600,7 @@
     "settings": "Settings",
     "grapher": "Grapher",
     "sequences": "Sequences",
-    "statistics": "Statistics"
+    "statistics": "Statistics",
+    "solver": "Solver"
   }
 }

@@ -7,6 +7,7 @@ members = [
     "apps/redox",
     "apps/units",
     "apps/settings",
+    "apps/solver",
     "apps/home",
     "apps/usb",
     "apps/sequences",
